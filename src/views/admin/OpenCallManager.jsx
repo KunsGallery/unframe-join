@@ -48,6 +48,7 @@ import { splitIntroText } from "../open-call/openCallView";
 import StoredFileAnchor from "../../components/ui/StoredFileAnchor";
 import { isPrivateRef } from "../../constants/storedFiles";
 import { useFileUrls } from "../../lib/privateFiles";
+import { normalizeSnsOrWebsiteUrl, getSnsOrWebsiteLinkLabel } from "../../lib/links";
 import { uploadImageToR2 } from "../../lib/uploads";
 import { readPosterPalette } from "./open-call/posterColor";
 import OpenCallContentEditor from "./open-call/OpenCallContentEditor";
@@ -470,7 +471,10 @@ const getOpenCallApplyPath = (openCallId = "") => {
   return query ? `/opencall/apply?${query}` : "/opencall/apply";
 };
 
-const OpenCallManager = ({ db, appId, applications }) => {
+const OpenCallManager = ({ db, appId, applications, focus }) => {
+  const [applicantFilter, setApplicantFilter] = useState("all");
+  const [applicantSearch, setApplicantSearch] = useState("");
+  const [applicantSort, setApplicantSort] = useState("submitted-desc");
   const [openCalls, setOpenCalls] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeOpenCallTab, setActiveOpenCallTab] = useState("landing");
@@ -1240,9 +1244,10 @@ const OpenCallManager = ({ db, appId, applications }) => {
     URL.revokeObjectURL(url);
   };
 
-  const selectedApplications = selectedOpenCallId
-    ? getApplicantItems(applications, selectedOpenCallId)
-    : [];
+  const selectedApplications = useMemo(
+    () => (selectedOpenCallId ? getApplicantItems(applications, selectedOpenCallId) : []),
+    [applications, selectedOpenCallId]
+  );
   // Artwork images are private files; one request signs short-lived links for the whole list.
   const fileUrl = useFileUrls(selectedApplications.flatMap((app) => (app.works || []).map((work) => work?.imageUrl)));
   const selectedOpenCall = useMemo(
@@ -1283,6 +1288,32 @@ const OpenCallManager = ({ db, appId, applications }) => {
       setSelectedOpenCallId(previewOpenCallId);
     }
   }, [activeOpenCallTab, previewOpenCallId]);
+
+  // 신청 현황에서 공고를 누르면 그 공고의 지원자 목록으로 바로 연다.
+  useEffect(() => {
+    if (!focus?.openCallId) return;
+    setPreviewOpenCallId(focus.openCallId);
+    setSelectedOpenCallId(focus.openCallId);
+    setActiveOpenCallTab("applications");
+  }, [focus]);
+
+  // 신청 순서대로 1번부터 번호를 매긴다 (정렬·필터와 무관하게 고정).
+  const applicantNumbers = useMemo(() => {
+    const ordered = [...selectedApplications].sort((a, b) => (a.submittedAt?.seconds || 0) - (b.submittedAt?.seconds || 0));
+    return new Map(ordered.map((app, index) => [app.id, index + 1]));
+  }, [selectedApplications]);
+
+  const visibleApplications = useMemo(() => {
+    const term = applicantSearch.trim().toLowerCase();
+    const list = selectedApplications.filter((app) => {
+      if (applicantFilter !== "all" && normalizeOpenCallReviewStatus(app.openCallReviewStatus) !== applicantFilter) return false;
+      if (!term) return true;
+      return [getApplicantTitle(app), app.name, app.englishName, app.stageName, app.email, app.applicantEmail, app.phone, app.snsLink]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(term));
+    });
+    return applicantSort === "submitted-asc" ? [...list].reverse() : list;
+  }, [selectedApplications, applicantFilter, applicantSearch, applicantSort]);
 
   const handleOpenFormWindow = (openCallId) => {
     if (typeof window === "undefined") return;
@@ -1721,31 +1752,40 @@ const OpenCallManager = ({ db, appId, applications }) => {
                     ) : null}
 
                     {selectedOpenCallCounts ? (
-                      <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
-                        <div className="rounded-2xl border border-zinc-100 bg-zinc-50 px-4 py-3">
-                          <p className="text-[10px] font-black uppercase tracking-[0.14em] text-zinc-300">
-                            전체
-                          </p>
-                          <p className="mt-1 text-lg font-black text-zinc-900">
-                            {selectedOpenCallCounts.total}
-                          </p>
-                        </div>
-                        {OPEN_CALL_REVIEW_STATUS_OPTIONS.map((status) => {
-                          const meta = OPEN_CALL_REVIEW_STATUS_META[status];
-                          return (
-                            <div
-                              key={status}
-                              className="rounded-2xl border border-zinc-100 bg-white px-4 py-3"
+                      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                        <div role="group" aria-label="심사 상태로 거르기" className="flex flex-wrap gap-1.5">
+                          {[{ key: "all", label: "전체", count: selectedOpenCallCounts.total }, ...OPEN_CALL_REVIEW_STATUS_OPTIONS.map((status) => ({ key: status, label: OPEN_CALL_REVIEW_STATUS_META[status].label, count: selectedOpenCallCounts[status] }))].map((chip) => (
+                            <button
+                              key={chip.key}
+                              type="button"
+                              aria-pressed={applicantFilter === chip.key}
+                              onClick={() => setApplicantFilter(chip.key)}
+                              className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold ${applicantFilter === chip.key ? "border-zinc-950 bg-zinc-950 text-white" : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400"}`}
                             >
-                              <p className="text-[10px] font-black uppercase tracking-[0.14em] text-zinc-300">
-                                {meta.label}
-                              </p>
-                              <p className="mt-1 text-lg font-black text-zinc-900">
-                                {selectedOpenCallCounts[status]}
-                              </p>
-                            </div>
-                          );
-                        })}
+                              {chip.label}
+                              <span className="tabular-nums opacity-70">{chip.count}</span>
+                            </button>
+                          ))}
+                        </div>
+                        <div className="flex gap-2">
+                          <input
+                            type="search"
+                            value={applicantSearch}
+                            onChange={(e) => setApplicantSearch(e.target.value)}
+                            placeholder="이름·이메일·연락처 검색"
+                            aria-label="지원자 검색"
+                            className="min-h-9 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm outline-none focus:border-zinc-400 lg:w-56"
+                          />
+                          <select
+                            value={applicantSort}
+                            onChange={(e) => setApplicantSort(e.target.value)}
+                            aria-label="정렬"
+                            className="min-h-9 rounded-lg border border-zinc-200 bg-white px-2 text-sm"
+                          >
+                            <option value="submitted-desc">최근 신청순</option>
+                            <option value="submitted-asc">먼저 신청한 순</option>
+                          </select>
+                        </div>
                       </div>
                     ) : null}
 
@@ -1755,9 +1795,13 @@ const OpenCallManager = ({ db, appId, applications }) => {
                           아직 이 공고의 지원서가 없습니다.
                         </p>
                       </div>
+                    ) : visibleApplications.length === 0 ? (
+                      <div className="rounded-[24px] border border-dashed border-zinc-200 bg-zinc-50 px-5 py-10 text-center">
+                        <p className="text-sm font-bold text-zinc-400">조건에 맞는 지원자가 없습니다.</p>
+                      </div>
                     ) : (
                       <div className="grid gap-3">
-                        {selectedApplications.map((app) => (
+                        {visibleApplications.map((app) => (
                           <div
                             key={app.id}
                             className="rounded-[24px] border border-zinc-100 bg-zinc-50 px-4 py-4"
@@ -1765,8 +1809,8 @@ const OpenCallManager = ({ db, appId, applications }) => {
                             <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
                               <div className="min-w-0 flex-1">
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 py-1 text-[10px] font-black uppercase tracking-[0.14em] text-zinc-500">
-                                    {app.openCallTitle || OPEN_CALL_FALLBACK.title}
+                                  <span className="inline-flex items-center rounded-full bg-zinc-900 px-3 py-1 text-[11px] font-bold tabular-nums text-white">
+                                    No. {applicantNumbers.get(app.id)}
                                   </span>
                                   <span
                                     className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-[0.14em] ${
@@ -1784,15 +1828,16 @@ const OpenCallManager = ({ db, appId, applications }) => {
                                   {app.email || app.applicantEmail || "-"} · {app.phone || "-"}
                                 </p>
                                 <p className="mt-1 text-xs font-bold text-zinc-500 break-keep">
-                                  {[app.birthYear && `${app.birthYear}년생`, app.englishName, app.stageName, app.medium].filter(Boolean).join(" · ")} · {formatDate(app.submittedAt)}
+                                  {[app.birthYear && `${app.birthYear}년생`, app.englishName, app.stageName, app.medium, formatDate(app.submittedAt)].filter(Boolean).join(" · ")}
                                 </p>
+                                {app.addressMain ? <p className="mt-1 text-xs font-bold text-zinc-500 break-keep">{[app.addressMain, app.addressDetail].filter(Boolean).join(" ")}</p> : null}
 
                                 <div className="mt-4 grid gap-3 md:grid-cols-2">
                                   <div className="rounded-[20px] border border-zinc-100 bg-white px-4 py-4">
                                     <p className="mb-1 text-[10px] font-black uppercase tracking-[0.12em] text-zinc-300">
                                       작가 소개
                                     </p>
-                                    <p className="max-h-[4.5rem] overflow-hidden whitespace-pre-wrap break-keep text-sm font-bold leading-relaxed text-zinc-600">
+                                    <p className="whitespace-pre-wrap break-keep text-sm font-bold leading-relaxed text-zinc-600">
                                       {app.artistStatement || "-"}
                                     </p>
                                   </div>
@@ -1811,9 +1856,18 @@ const OpenCallManager = ({ db, appId, applications }) => {
                                     ) : (
                                       <p className="text-sm font-bold text-zinc-500">-</p>
                                     )}
-                                    {[app.snsLink, app.otherLink].filter(Boolean).map((link) => (
-                                      <p key={link} className="mt-1 text-sm font-medium text-zinc-700 break-all">{link}</p>
-                                    ))}
+                                    {app.workListUrl ? (
+                                      <StoredFileAnchor value={app.workListUrl} className="mt-2 block text-sm font-bold text-[#004aad] underline-offset-4 hover:underline">작품리스트 열기</StoredFileAnchor>
+                                    ) : null}
+                                    {app.highResPhotosUrl ? (
+                                      <StoredFileAnchor value={app.highResPhotosUrl} className="mt-2 block text-sm font-bold text-[#004aad] underline-offset-4 hover:underline">고화질 원본 열기</StoredFileAnchor>
+                                    ) : null}
+                                    {app.snsLink ? (
+                                      <a href={normalizeSnsOrWebsiteUrl(app.snsLink)} target="_blank" rel="noopener noreferrer" className="mt-2 block break-all text-sm font-semibold text-[#004aad] underline underline-offset-4">{getSnsOrWebsiteLinkLabel(app.snsLink)} · {app.snsLink}</a>
+                                    ) : null}
+                                    {app.otherLink ? (
+                                      <a href={/^https?:\/\//i.test(app.otherLink.trim()) ? app.otherLink.trim() : `https://${app.otherLink.trim().replace(/^\/\//, "")}`} target="_blank" rel="noopener noreferrer" className="mt-2 block break-all text-sm font-semibold text-[#004aad] underline underline-offset-4">웹사이트 보기 · {app.otherLink}</a>
+                                    ) : null}
                                   </div>
 
                                   <div className="rounded-[20px] border border-zinc-100 bg-white px-4 py-4 md:col-span-2">

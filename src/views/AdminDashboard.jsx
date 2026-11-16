@@ -35,9 +35,8 @@ import {
   getSnsOrWebsiteLinkLabel,
   normalizeSnsOrWebsiteUrl,
 } from "../lib/links";
-import StatCard from "../components/ui/StatCard";
-import { getApplicationStats, getListStatus } from "../lib/applicationStats";
-import CheckCard from "../components/ui/CheckCard";
+import { getListStatus } from "../lib/applicationStats";
+import ApplicationOverview from "./admin/ApplicationOverview";
 import AdminLink from "../components/ui/AdminLink";
 import StoredFileAnchor from "../components/ui/StoredFileAnchor";
 import DetailItem from "../components/ui/DetailItem";
@@ -60,13 +59,14 @@ const SYSTEM_SECTIONS = [
 ];
 
 const ADMIN_TABS = [
-  { id: "applications", label: "신청 현황", description: "전체 신청서를 확인하고 심사 상태를 관리합니다." },
-  { id: "openCalls", label: "오픈콜 관리", description: "오픈콜 공고와 양식을 관리합니다." },
-  { id: "salons", label: "살롱 관리", description: "SALON 행사, 참가 승인, QR과 체크인을 관리합니다." },
-  { id: "joinHome", label: "메인 문구 관리", description: "JoinHome 상단의 히어로와 브랜드 노트를 수정합니다." },
-  { id: "joinTracks", label: "메인 입구 관리", description: "JoinHome에서 보여줄 트랙의 문구와 상태를 조정합니다." },
-  { id: "popups", label: "팝업 관리", description: "JoinHome 팝업과 피쳐드 공지를 관리합니다." },
-  { id: "system", label: "시스템", description: "메일·알림톡 발송 테스트, 오픈콜 메시지, 계정 상태를 확인합니다." },
+  { id: "applications", group: "운영", label: "신청 현황", description: "트랙별 신청 흐름과 심사 진행을 한눈에 봅니다. 항목을 누르면 해당 관리 화면으로 이동합니다." },
+  { id: "openCalls", group: "심사·모집", label: "오픈콜", description: "공고, 신청 양식과 지원자 심사를 관리합니다." },
+  { id: "salons", group: "심사·모집", label: "살롱", description: "SALON 행사, 참가 승인, QR과 체크인을 관리합니다." },
+  { id: "inquiries", group: "심사·모집", label: "대관·협업 문의", description: "공간 대관과 협업 제안을 검토하고 일정을 확정합니다." },
+  { id: "joinHome", group: "사이트 콘텐츠", label: "메인 문구", description: "JoinHome 상단의 히어로와 브랜드 노트를 수정합니다." },
+  { id: "joinTracks", group: "사이트 콘텐츠", label: "메인 입구", description: "JoinHome에서 보여줄 트랙의 문구와 상태를 조정합니다." },
+  { id: "popups", group: "사이트 콘텐츠", label: "팝업", description: "JoinHome 팝업과 피쳐드 공지를 관리합니다." },
+  { id: "system", group: "설정", label: "시스템", description: "메일·알림톡 발송 테스트, 오픈콜 메시지, 계정 상태를 확인합니다." },
 ];
 
 const getCustomFieldAnswerOrder = (fieldId, answer, index) => {
@@ -466,6 +466,16 @@ const AdminDashboard = ({ applications, reservations, db, appId, user, isAdmin }
     if (ADMIN_TABS.some((tab) => tab.id === requested)) setActiveAdminTab(requested);
   }, []);
 
+  const [openCallFocus, setOpenCallFocus] = useState(null);
+  const changeApplicationScope = (scope) => {
+    setApplicationScope(scope);
+    setSortOrder(scope === "collaboration" ? "submitted-desc" : "date-desc");
+    if (scope !== "rental") {
+      setProgramFilter("all");
+      setPartnerFilter("all");
+    }
+  };
+
   const selectAdminTab = (id) => {
     setActiveAdminTab(id);
     const params = new URLSearchParams(window.location.search);
@@ -483,7 +493,6 @@ const AdminDashboard = ({ applications, reservations, db, appId, user, isAdmin }
       [applicationId]: current[applicationId] === tool ? "" : tool,
     }));
 
-  const stats = useMemo(() => getApplicationStats(applications), [applications]);
 
   const managedSchedules = useMemo(() => {
     return Object.entries(reservations || {})
@@ -1172,18 +1181,6 @@ const handleAction = async (appDoc, date, status, reason = "") => {
           (app) => !isOpenCallApplication(app) && !isSalonApplication(app) && app.trackType !== "collaboration"
         ).length,
       },
-      {
-        id: "open-call",
-        label: "오픈콜",
-        description: "공개 모집 지원서",
-        count: applications.filter((app) => isOpenCallApplication(app)).length,
-      },
-      {
-        id: "salon",
-        label: "SALON",
-        description: "모임 / 프로그램 참가 신청",
-        count: applications.filter((app) => isSalonApplication(app)).length,
-      },
     ],
     [applications]
   );
@@ -1227,12 +1224,6 @@ const handleAction = async (appDoc, date, status, reason = "") => {
               </div>
             </div>
           </div>
-
-          <div className="grid gap-2 sm:grid-cols-3">
-            <StatCard icon={<FileText size={16} />} label="전체 신청" value={stats.total} color="blue" />
-            <StatCard icon={<Users size={16} />} label="검토 대기" value={stats.pending} color="orange" />
-            <CheckCard icon={<CheckCircle size={16} />} label="확정" value={stats.confirmed} />
-          </div>
         </div>
       </div>
 
@@ -1241,9 +1232,8 @@ const handleAction = async (appDoc, date, status, reason = "") => {
           <div className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
             {ADMIN_TABS.map((tab, index) => {
               const isActive = activeAdminTab === tab.id;
-              const group = ["applications"].includes(tab.id) ? "운영" : ["openCalls", "salons"].includes(tab.id) ? "모집" : ["joinHome", "joinTracks", "popups"].includes(tab.id) ? "사이트 콘텐츠" : "설정";
-              const previous = ADMIN_TABS[index - 1];
-              const previousGroup = previous ? (["applications"].includes(previous.id) ? "운영" : ["openCalls", "salons"].includes(previous.id) ? "모집" : ["joinHome", "joinTracks", "popups"].includes(previous.id) ? "사이트 콘텐츠" : "설정") : "";
+              const group = tab.group;
+              const previousGroup = ADMIN_TABS[index - 1]?.group || "";
 
               return (
                 <React.Fragment key={tab.id}>
@@ -1310,7 +1300,7 @@ const handleAction = async (appDoc, date, status, reason = "") => {
       ) : null}
 
       <div className={`mt-6 ${activeAdminTab === "openCalls" ? "" : "hidden"}`}>
-        <OpenCallManager db={db} appId={appId} applications={applications} />
+        <OpenCallManager db={db} appId={appId} applications={applications} focus={openCallFocus} />
       </div>
 
       <div className={`mt-6 ${activeAdminTab === "salons" ? "" : "hidden"}`}>
@@ -1330,6 +1320,22 @@ const handleAction = async (appDoc, date, status, reason = "") => {
       </div>
 
       {activeAdminTab === "applications" ? (
+        <div className="mt-6">
+          <ApplicationOverview
+            applications={applications}
+            onNavigate={(tabId, trackId) => {
+              if (tabId === "inquiries") changeApplicationScope(trackId);
+              selectAdminTab(tabId);
+            }}
+            onOpenCall={(openCallId) => {
+              setOpenCallFocus({ openCallId, nonce: Date.now() });
+              selectAdminTab("openCalls");
+            }}
+          />
+        </div>
+      ) : null}
+
+      {activeAdminTab === "inquiries" ? (
         <DashboardPanel className="space-y-8">
           <div className="rounded-[32px] border border-zinc-100 bg-white p-4 shadow-sm md:p-5">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -1338,23 +1344,17 @@ const handleAction = async (appDoc, date, status, reason = "") => {
                   신청 분류
                 </h3>
                 <p className="mt-1 text-sm font-bold leading-6 text-zinc-500 break-keep">
-                  대관, 오픈콜, SALON, 협업 제안을 구분해 검토합니다.
+                  오픈콜과 SALON 신청은 각 관리 메뉴에서 심사합니다.
                 </p>
               </div>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:min-w-[42rem]">
+              <div className="grid grid-cols-2 gap-2 lg:min-w-[28rem]">
                 {applicationScopeTabs.map((tab) => {
                   const isActive = applicationScope === tab.id;
                   return (
                     <button
                       key={tab.id}
                       type="button"
-                      onClick={() => {
-                        setApplicationScope(tab.id);
-                        if (tab.id !== "rental") {
-                          setProgramFilter("all");
-                          setPartnerFilter("all");
-                        }
-                      }}
+                      onClick={() => changeApplicationScope(tab.id)}
                       className={`rounded-[22px] border px-4 py-4 text-left transition-all ${
                         isActive
                           ? "border-[#004aad] bg-[#004aad] text-white shadow-lg shadow-[#004aad]/15"
@@ -1761,7 +1761,13 @@ const handleAction = async (appDoc, date, status, reason = "") => {
 
                           <div className="w-full lg:w-70 space-y-3 text-left">
                             <button
-                              onClick={() => setExpandedId(expandedId === app.id ? null : app.id)}
+                              onClick={() => {
+                                const opening = expandedId !== app.id;
+                                setExpandedId(opening ? app.id : null);
+                                if (opening) requestAnimationFrame(() => document.getElementById(`application-detail-${app.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+                              }}
+                              aria-expanded={expandedId === app.id}
+                              aria-controls={`application-detail-${app.id}`}
                               className="w-full py-4 bg-zinc-50 border border-zinc-100 rounded-2xl text-[10px] font-black uppercase flex items-center justify-center gap-2 hover:bg-zinc-100 transition-all text-center"
                             >
                               {expandedId === app.id ? (
@@ -1785,7 +1791,7 @@ const handleAction = async (appDoc, date, status, reason = "") => {
                                 </p>
                                 <button
                                   type="button"
-                                  onClick={() => setActiveAdminTab("salons")}
+                                  onClick={() => selectAdminTab("salons")}
                                   className="mt-4 w-full rounded-xl bg-zinc-950 px-4 py-3 text-[10px] font-black uppercase tracking-[0.16em] text-white"
                                 >
                                   살롱 관리로 이동
@@ -1869,7 +1875,7 @@ const handleAction = async (appDoc, date, status, reason = "") => {
                       </div>
 
                       {expandedId === app.id && (
-                        <div className="bg-zinc-50 border-t border-gray-100 p-8 md:p-16 animate-in slide-in-from-top-4 duration-500 text-left space-y-10">
+                        <div id={`application-detail-${app.id}`} className="scroll-mt-28 bg-zinc-50 border-t border-gray-100 p-8 md:p-16 animate-in slide-in-from-top-4 duration-500 text-left space-y-10">
                           <div className={`grid text-left ${isSalonApplication(app) ? "gap-10" : "md:grid-cols-2 gap-20"}`}>
                             <div className="space-y-12 text-left">
                               <div>

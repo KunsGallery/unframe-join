@@ -42,3 +42,27 @@ test("목록의 상태는 오픈콜만 심사 결과로 바꾸고 나머지는 �
   assert.equal(getListStatus(salon("submitted")), "submitted");
   assert.equal(getListStatus({ status: "additional_requested" }), "additional_requested");
 });
+
+test("개요는 트랙별·공고별·일별로 신청을 나눈다", async () => {
+  const { getApplicationOverview } = await import("../src/lib/applicationStats.js");
+  const now = new Date(2026, 10, 16, 12).getTime();
+  const at = (daysAgo) => ({ seconds: Math.floor((now - daysAgo * 86400000) / 1000) });
+  const overview = getApplicationOverview([
+    { ...openCall("selected"), openCallTitle: "A", submittedAt: at(0) },
+    { ...openCall("shortlisted"), openCallTitle: "A", submittedAt: at(1) },
+    { ...openCall("rejected"), openCallId: "d", openCallTitle: "B", submittedAt: at(10) },
+    { ...salon("approved"), submittedAt: at(40) },
+    { trackType: "collaboration", status: "review" },
+    { status: "additional_requested", submittedAt: at(2) },
+  ], { days: 30, now });
+
+  assert.deepEqual(overview.byTrack["open-call"], { total: 3, review: 1, confirmed: 1, rejected: 1, other: 0 });
+  assert.equal(overview.byTrack.salon.confirmed, 1);
+  assert.equal(overview.byTrack.collaboration.review, 1);
+  assert.equal(overview.byTrack.rental.other, 1);
+  assert.equal(overview.lastWeek, 3);
+  assert.equal(overview.daily.length, 30);
+  assert.equal(overview.daily.at(-1).count, 1);
+  assert.equal(overview.daily.reduce((sum, d) => sum + d.count, 0), 4);
+  assert.deepEqual(overview.openCalls.map((c) => [c.title, c.total, c.shortlisted]), [["A", 2, 1], ["B", 1, 0]]);
+});
