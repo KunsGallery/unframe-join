@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { isPrivateRef } from "../constants/storedFiles";
+import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "./firebase";
 
 // Applicant files are stored as "r2-private://…" references. These helpers swap them for short-lived links
@@ -34,21 +35,42 @@ export const resolveFileUrls = async (values) => {
 };
 
 // For <img> and links in a list: returns a function value → displayable address ("" while loading).
+// The signed links are kept in this hook's own state, so every answer redraws the list, including
+// one that arrives after the list changed. A failed attempt (e.g. login not restored yet) retries.
 export const useFileUrls = (values) => {
   const refs = useMemo(() => [...new Set((values || []).filter(isPrivateRef))].sort(), [values]);
   const key = refs.join("\n");
-  const [, setVersion] = useState(0);
+  const [urls, setUrls] = useState({});
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!key) return undefined;
-    let stale = false;
-    resolveFileUrls(key.split("\n"))
-      .then(() => { if (!stale) setVersion((version) => version + 1); })
-      .catch((error) => console.error(error));
-    return () => { stale = true; };
-  }, [key]);
+    let active = true;
+    let retry;
+    const run = () =>
+      resolveFileUrls(key.split("\n"))
+        .then((resolved) => {
+          if (active) setUrls((current) => ({ ...current, ...resolved }));
+        })
+        .catch((error) => {
+          console.error(error);
+          if (active && attempt < 3) retry = setTimeout(() => setAttempt((count) => count + 1), 1500 * (attempt + 1));
+        });
+    // Wait for Firebase to restore the login before asking for links.
+    const stop = onAuthStateChanged(auth, (user) => {
+      if (user) run();
+    });
+    // Links last 10 minutes; renew them before they run out while the list stays open.
+    const renew = setInterval(run, 8 * 60 * 1000);
+    return () => {
+      active = false;
+      clearTimeout(retry);
+      clearInterval(renew);
+      stop();
+    };
+  }, [key, attempt]);
 
-  return (value) => (isPrivateRef(value) ? fresh(value) : value || "");
+  return (value) => (isPrivateRef(value) ? fresh(value) || urls[value] || "" : value || "");
 };
 
 // Opening one file on click always asks for a fresh link, so an old page never shows an expired one.

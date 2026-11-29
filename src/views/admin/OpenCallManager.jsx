@@ -16,6 +16,13 @@ import {
   StarOff,
   Trash2,
   Users,
+  ChevronDown,
+  ExternalLink,
+  Globe,
+  Images,
+  Instagram,
+  Paperclip,
+  StickyNote,
 } from "lucide-react";
 import {
   collection,
@@ -469,6 +476,173 @@ const getOpenCallApplyPath = (openCallId = "") => {
 
   const query = params.toString();
   return query ? `/opencall/apply?${query}` : "/opencall/apply";
+};
+
+const toWebUrl = (value) => {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  return /^https?:\/\//i.test(raw) ? raw : `https://${raw.replace(/^\/\//, "")}`;
+};
+
+// "@handle", "instagram.com/handle" and full addresses all read as @handle.
+const getInstagramHandle = (value) => {
+  const raw = String(value || "").trim();
+  if (raw.startsWith("@")) return raw;
+  const match = raw.match(/instagram\.com\/([^/?#]+)/i);
+  return match ? `@${match[1]}` : "";
+};
+
+const CHIP_BASE = "inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full border px-3 text-sm font-semibold";
+const LINK_CHIP = `${CHIP_BASE} border-zinc-200 bg-white text-zinc-800 hover:border-zinc-950`;
+const PRIMARY_CHIP = `${CHIP_BASE} border-zinc-950 bg-zinc-950 text-white hover:bg-zinc-800`;
+
+const ApplicantCard = ({ app, number, fileUrl, reviewSaving, onReviewChange, memoValue, memoDirty, memoSaving, onMemoChange, onMemoSave }) => {
+  const works = (app.works || []).filter((work) => work?.imageUrl || work?.title);
+  const instagram = app.snsLink ? getInstagramHandle(app.snsLink) : "";
+  const customAnswers = getCustomFieldAnswersList(app.customFieldAnswers);
+  const status = normalizeOpenCallReviewStatus(app.openCallReviewStatus);
+  const details = [app.englishName, app.stageName && `활동명 ${app.stageName}`, app.birthYear && `${app.birthYear}년생`, app.medium].filter(Boolean);
+
+  return (
+    <article className="overflow-hidden rounded-2xl border border-zinc-200 bg-white">
+      <header className="flex flex-col gap-3 border-b border-zinc-100 px-5 py-4 md:flex-row md:items-start md:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <span className="text-sm font-bold tabular-nums text-zinc-400">No. {number}</span>
+            <h6 className="text-xl font-black text-zinc-950 break-keep">{getApplicantTitle(app)}</h6>
+            {details.length ? <span className="text-sm text-zinc-600 break-keep">{details.join(" · ")}</span> : null}
+          </div>
+          <p className="mt-1 text-sm text-zinc-500 [overflow-wrap:anywhere] break-keep">
+            {[app.email || app.applicantEmail, app.phone, app.submittedAt && formatDate(app.submittedAt) !== "-" && `신청 ${formatDate(app.submittedAt)}`].filter(Boolean).join(" · ")}
+          </p>
+          {app.addressMain ? <p className="mt-0.5 text-sm text-zinc-500 break-keep">{[app.addressMain, app.addressDetail].filter(Boolean).join(" ")}</p> : null}
+        </div>
+        <label className="flex shrink-0 items-center gap-2">
+          <span className="text-sm text-zinc-500">심사</span>
+          <select
+            value={status}
+            onChange={(e) => onReviewChange(app, e.target.value)}
+            disabled={reviewSaving}
+            className={`min-h-9 rounded-full border px-3 text-sm font-bold outline-none disabled:opacity-60 ${getOpenCallReviewMeta(status).tone}`}
+          >
+            {OPEN_CALL_REVIEW_STATUS_OPTIONS.map((option) => (
+              <option key={option} value={option}>{OPEN_CALL_REVIEW_STATUS_META[option].label}</option>
+            ))}
+          </select>
+        </label>
+      </header>
+
+      <div className="space-y-5 px-5 py-5">
+        <div className="flex flex-wrap gap-2">
+          {app.snsLink ? (
+            <a href={normalizeSnsOrWebsiteUrl(app.snsLink)} target="_blank" rel="noopener noreferrer" className={LINK_CHIP}>
+              {instagram ? <Instagram size={15} /> : <Globe size={15} />}
+              <span className="truncate">{instagram || getSnsOrWebsiteLinkLabel(app.snsLink)}</span>
+              <ExternalLink size={13} className="text-zinc-400" />
+            </a>
+          ) : null}
+          {app.otherLink ? (
+            <a href={toWebUrl(app.otherLink)} target="_blank" rel="noopener noreferrer" className={LINK_CHIP}>
+              <Globe size={15} />
+              <span className="truncate">{String(app.otherLink).replace(/^https?:\/\//i, "").replace(/\/$/, "")}</span>
+              <ExternalLink size={13} className="text-zinc-400" />
+            </a>
+          ) : null}
+          {app.portfolioUrl ? (
+            <StoredFileAnchor value={app.portfolioUrl} className={PRIMARY_CHIP}>
+              {/* 전역 a { color: inherit } 규칙이 링크의 글자색 클래스를 덮어써서 안쪽 span에 준다. */}
+              <span className="inline-flex items-center gap-1.5 text-white"><FileText size={15} />포트폴리오</span>
+            </StoredFileAnchor>
+          ) : null}
+          {app.workListUrl ? (
+            <StoredFileAnchor value={app.workListUrl} className={LINK_CHIP}><Paperclip size={15} />작품리스트</StoredFileAnchor>
+          ) : null}
+          {app.highResPhotosUrl ? (
+            <StoredFileAnchor value={app.highResPhotosUrl} className={LINK_CHIP}><Images size={15} />고화질 원본</StoredFileAnchor>
+          ) : null}
+          {!app.snsLink && !app.otherLink && !app.portfolioUrl ? <span className="text-sm text-zinc-400">등록한 링크·포트폴리오 없음</span> : null}
+        </div>
+
+        <section>
+          <h6 className="mb-3 text-sm font-bold text-zinc-950">출품작 {works.length}점</h6>
+          {works.length === 0 ? (
+            <p className="text-sm text-zinc-400">출품작이 없습니다.</p>
+          ) : (
+            <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
+              {works.map((work, index) => {
+                const src = work.imageUrl ? fileUrl(work.imageUrl) : "";
+                return (
+                  <li key={(work.imageUrl || work.title) + index} className="min-w-0">
+                    {work.imageUrl ? (
+                      <StoredFileAnchor value={work.imageUrl} className="group block w-full overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50">
+                        {src ? (
+                          <img src={src} alt={work.title || `작품 ${index + 1}`} loading="lazy" decoding="async" className="aspect-square w-full object-contain transition-transform duration-300 group-hover:scale-[1.03]" />
+                        ) : (
+                          <span className="flex aspect-square w-full items-center justify-center text-zinc-300" aria-label="이미지를 불러오는 중">
+                            <Loader2 size={20} className="animate-spin" />
+                          </span>
+                        )}
+                      </StoredFileAnchor>
+                    ) : (
+                      <span className="flex aspect-square w-full items-center justify-center rounded-xl border border-dashed border-zinc-200 text-sm text-zinc-400">이미지 없음</span>
+                    )}
+                    <p className="mt-2 text-sm font-bold text-zinc-950 break-keep">{work.title || `작품 ${index + 1}`}</p>
+                    <p className="text-xs text-zinc-600 break-keep">{[work.material, work.size, work.year].filter(Boolean).join(" · ") || "-"}</p>
+                    {work.price ? <p className="text-xs font-semibold text-zinc-800">{work.price}</p> : null}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        <section>
+          <h6 className="mb-2 text-sm font-bold text-zinc-950">작가 소개</h6>
+          <p className="max-w-3xl whitespace-pre-wrap text-sm leading-relaxed text-zinc-700 break-keep">{app.artistStatement || "-"}</p>
+        </section>
+
+        {customAnswers.length > 0 ? (
+          <section>
+            <h6 className="mb-2 text-sm font-bold text-zinc-950">추가 질문 답변</h6>
+            <dl className="grid gap-x-6 gap-y-3 md:grid-cols-2">
+              {customAnswers.map((answer) => (
+                <div key={`${app.id}-${answer.fieldId}`}>
+                  <dt className="text-xs text-zinc-500">{answer.label}</dt>
+                  <dd className="mt-0.5 whitespace-pre-line text-sm text-zinc-800 break-keep">{getCustomFieldAnswerDisplayValue(answer)}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ) : null}
+      </div>
+
+      <details className="group border-t border-zinc-100 bg-zinc-50/60" open={memoDirty || undefined}>
+        <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-3 text-sm text-zinc-600 hover:text-zinc-950">
+          <StickyNote size={14} />
+          <span className="font-semibold">관리자 메모</span>
+          <span className="min-w-0 flex-1 truncate text-zinc-400">{memoValue ? memoValue.split("\n")[0] : "없음"}</span>
+          <ChevronDown size={14} className="transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="flex flex-col gap-2 px-5 pb-4 sm:flex-row sm:items-end">
+          <textarea
+            rows={3}
+            value={memoValue}
+            onChange={(e) => onMemoChange(app.id, e.target.value)}
+            className="w-full resize-y rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm leading-relaxed outline-none focus:border-zinc-400"
+            placeholder="운영자에게만 보이는 내부 메모"
+          />
+          <button
+            type="button"
+            onClick={() => onMemoSave(app)}
+            disabled={memoSaving}
+            className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-zinc-950 px-3 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-60"
+          >
+            <Save size={14} />{memoSaving ? "저장 중…" : "저장"}
+          </button>
+        </div>
+      </details>
+    </article>
+  );
 };
 
 const OpenCallManager = ({ db, appId, applications, focus }) => {
@@ -1800,169 +1974,21 @@ const OpenCallManager = ({ db, appId, applications, focus }) => {
                         <p className="text-sm font-bold text-zinc-400">조건에 맞는 지원자가 없습니다.</p>
                       </div>
                     ) : (
-                      <div className="grid gap-3">
+                      <div className="grid gap-4">
                         {visibleApplications.map((app) => (
-                          <div
+                          <ApplicantCard
                             key={app.id}
-                            className="rounded-[24px] border border-zinc-100 bg-zinc-50 px-4 py-4"
-                          >
-                            <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-                              <div className="min-w-0 flex-1">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <span className="inline-flex items-center rounded-full bg-zinc-900 px-3 py-1 text-[11px] font-bold tabular-nums text-white">
-                                    No. {applicantNumbers.get(app.id)}
-                                  </span>
-                                  <span
-                                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-[0.14em] ${
-                                      getOpenCallReviewMeta(app.openCallReviewStatus).tone
-                                    }`}
-                                  >
-                                    {getOpenCallReviewMeta(app.openCallReviewStatus).label}
-                                  </span>
-                                </div>
-
-                                <p className="mt-3 text-sm font-black text-zinc-900 break-keep">
-                                  {getApplicantTitle(app)}
-                                </p>
-                                <p className="mt-1 text-xs font-bold text-zinc-500 break-keep">
-                                  {app.email || app.applicantEmail || "-"} · {app.phone || "-"}
-                                </p>
-                                <p className="mt-1 text-xs font-bold text-zinc-500 break-keep">
-                                  {[app.birthYear && `${app.birthYear}년생`, app.englishName, app.stageName, app.medium, formatDate(app.submittedAt)].filter(Boolean).join(" · ")}
-                                </p>
-                                {app.addressMain ? <p className="mt-1 text-xs font-bold text-zinc-500 break-keep">{[app.addressMain, app.addressDetail].filter(Boolean).join(" ")}</p> : null}
-
-                                <div className="mt-4 grid gap-3 md:grid-cols-2">
-                                  <div className="rounded-[20px] border border-zinc-100 bg-white px-4 py-4">
-                                    <p className="mb-1 text-[10px] font-black uppercase tracking-[0.12em] text-zinc-300">
-                                      작가 소개
-                                    </p>
-                                    <p className="whitespace-pre-wrap break-keep text-sm font-bold leading-relaxed text-zinc-600">
-                                      {app.artistStatement || "-"}
-                                    </p>
-                                  </div>
-
-                                  <div className="rounded-[20px] border border-zinc-100 bg-white px-4 py-4">
-                                    <p className="mb-1 text-[10px] font-black uppercase tracking-[0.12em] text-zinc-300">
-                                      포트폴리오 · 사이트
-                                    </p>
-                                    {app.portfolioUrl ? (
-                                      <StoredFileAnchor
-                                        value={app.portfolioUrl}
-                                        className="text-sm font-bold text-[#004aad] break-all underline-offset-4 hover:underline"
-                                      >
-                                        포트폴리오 열기
-                                      </StoredFileAnchor>
-                                    ) : (
-                                      <p className="text-sm font-bold text-zinc-500">-</p>
-                                    )}
-                                    {app.workListUrl ? (
-                                      <StoredFileAnchor value={app.workListUrl} className="mt-2 block text-sm font-bold text-[#004aad] underline-offset-4 hover:underline">작품리스트 열기</StoredFileAnchor>
-                                    ) : null}
-                                    {app.highResPhotosUrl ? (
-                                      <StoredFileAnchor value={app.highResPhotosUrl} className="mt-2 block text-sm font-bold text-[#004aad] underline-offset-4 hover:underline">고화질 원본 열기</StoredFileAnchor>
-                                    ) : null}
-                                    {app.snsLink ? (
-                                      <a href={normalizeSnsOrWebsiteUrl(app.snsLink)} target="_blank" rel="noopener noreferrer" className="mt-2 block break-all text-sm font-semibold text-[#004aad] underline underline-offset-4">{getSnsOrWebsiteLinkLabel(app.snsLink)} · {app.snsLink}</a>
-                                    ) : null}
-                                    {app.otherLink ? (
-                                      <a href={/^https?:\/\//i.test(app.otherLink.trim()) ? app.otherLink.trim() : `https://${app.otherLink.trim().replace(/^\/\//, "")}`} target="_blank" rel="noopener noreferrer" className="mt-2 block break-all text-sm font-semibold text-[#004aad] underline underline-offset-4">웹사이트 보기 · {app.otherLink}</a>
-                                    ) : null}
-                                  </div>
-
-                                  <div className="rounded-[20px] border border-zinc-100 bg-white px-4 py-4 md:col-span-2">
-                                    <p className="mb-1 text-[10px] font-black uppercase tracking-[0.12em] text-zinc-300">
-                                      출품작 {(app.works || []).filter((work) => work?.imageUrl).length}점
-                                    </p>
-                                    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                                      {(app.works || []).filter((work) => work?.imageUrl).map((work, index) => (
-                                        <StoredFileAnchor key={work.imageUrl + index} value={work.imageUrl} className="flex min-w-0 items-center gap-3 text-left">
-                                          {fileUrl(work.imageUrl) ? (
-                                            <img src={fileUrl(work.imageUrl)} alt={work.title || `작품 ${index + 1}`} loading="lazy" className="h-20 w-20 shrink-0 rounded-lg border border-zinc-200 bg-zinc-50 object-contain" />
-                                          ) : (
-                                            <span className="h-20 w-20 shrink-0 rounded-lg border border-zinc-200 bg-zinc-100" aria-hidden="true" />
-                                          )}
-                                          <span className="min-w-0 text-sm text-zinc-800 break-keep">
-                                            <span className="block font-bold">{work.title || "-"}</span>
-                                            <span className="block text-xs">{[work.material, work.size, work.year].filter(Boolean).join(" · ")}</span>
-                                            {work.price ? <span className="block text-xs font-semibold">{work.price}</span> : null}
-                                          </span>
-                                        </StoredFileAnchor>
-                                      ))}
-                                    </div>
-                                  </div>
-                                </div>
-
-                                {getCustomFieldAnswersList(app.customFieldAnswers).length > 0 ? (
-                                  <div className="mt-4 rounded-[20px] border border-zinc-100 bg-white px-4 py-4">
-                                    <p className="mb-3 text-[10px] font-black uppercase tracking-[0.12em] text-zinc-300">
-                                      추가 입력 답변
-                                    </p>
-                                    <div className="grid gap-3 md:grid-cols-2">
-                                      {getCustomFieldAnswersList(app.customFieldAnswers).map((answer) => (
-                                        <div
-                                          key={`${app.id}-${answer.fieldId}`}
-                                          className="rounded-[18px] border border-zinc-100 bg-zinc-50 px-4 py-4"
-                                        >
-                                          <p className="text-[10px] font-black uppercase tracking-[0.12em] text-zinc-300">
-                                            {answer.label}
-                                          </p>
-                                          <p className="mt-2 whitespace-pre-line text-sm font-bold leading-relaxed text-zinc-700 break-keep">
-                                            {getCustomFieldAnswerDisplayValue(answer)}
-                                          </p>
-                                          <p className="mt-2 text-[10px] font-black uppercase tracking-[0.12em] text-zinc-400">
-                                            {getCustomFieldTypeLabel(answer.type)}
-                                          </p>
-                                        </div>
-                                      ))}
-                                    </div>
-                                  </div>
-                                ) : null}
-                              </div>
-
-                              <div className="w-full space-y-3 xl:w-[340px]">
-                                <div>
-                                  <label className="mb-2 block text-[10px] font-black uppercase tracking-[0.16em] text-zinc-400">
-                                    심사 상태
-                                  </label>
-                                  <select
-                                    value={normalizeOpenCallReviewStatus(app.openCallReviewStatus)}
-                                    onChange={(e) => handleReviewStatusChange(app, e.target.value)}
-                                    disabled={!!reviewSavingMap[app.id]}
-                                    className="w-full rounded-2xl border border-zinc-100 bg-white px-4 py-3 text-sm font-bold outline-none transition-all focus:border-[#004aad]/20 focus:bg-white disabled:cursor-not-allowed disabled:opacity-60"
-                                  >
-                                    {OPEN_CALL_REVIEW_STATUS_OPTIONS.map((status) => (
-                                      <option key={status} value={status}>
-                                        {OPEN_CALL_REVIEW_STATUS_META[status].label}
-                                      </option>
-                                    ))}
-                                  </select>
-                                </div>
-
-                                <div>
-                                  <label className="mb-2 block text-[10px] font-black uppercase tracking-[0.16em] text-zinc-400">
-                                    관리자 메모
-                                  </label>
-                                  <textarea
-                                    rows={7}
-                                    value={memoDrafts[app.id] ?? getAdminMemo(app)}
-                                    onChange={(e) => handleMemoChange(app.id, e.target.value)}
-                                    className="w-full resize-none rounded-2xl border border-zinc-100 bg-white px-4 py-3 text-sm font-medium leading-relaxed outline-none transition-all focus:border-[#004aad]/20 focus:bg-white"
-                                    placeholder="운영자에게만 보이는 내부 메모를 남겨 주세요."
-                                  />
-                                  <button
-                                    type="button"
-                                    onClick={() => handleMemoSave(app)}
-                                    disabled={!!memoSavingMap[app.id]}
-                                    className="mt-3 inline-flex items-center gap-2 rounded-2xl bg-zinc-900 px-4 py-3 text-[10px] font-black uppercase tracking-[0.16em] text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
-                                  >
-                                    <Save size={14} />
-                                    {memoSavingMap[app.id] ? "저장 중..." : "메모 저장"}
-                                  </button>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
+                            app={app}
+                            number={applicantNumbers.get(app.id)}
+                            fileUrl={fileUrl}
+                            reviewSaving={!!reviewSavingMap[app.id]}
+                            onReviewChange={handleReviewStatusChange}
+                            memoValue={memoDrafts[app.id] ?? getAdminMemo(app)}
+                            memoDirty={memoDrafts[app.id] !== undefined && memoDrafts[app.id] !== getAdminMemo(app)}
+                            memoSaving={!!memoSavingMap[app.id]}
+                            onMemoChange={handleMemoChange}
+                            onMemoSave={handleMemoSave}
+                          />
                         ))}
                       </div>
                     )}
