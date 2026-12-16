@@ -39,7 +39,7 @@ import AdminLink from "../components/ui/AdminLink";
 import StoredFileAnchor from "../components/ui/StoredFileAnchor";
 import DetailItem from "../components/ui/DetailItem";
 import { PROGRAMS } from "../constants/programs";
-import { civilAdd, civilDaysBetween, parseCivilDate } from "../lib/rentalDates";
+import { civilAdd, civilDaysBetween, formatMatchesDates, parseCivilDate } from "../lib/rentalDates";
 import { callSalonFunction } from "../lib/salonApi";
 import RentalCalendarControls from "./admin/RentalCalendarControls";
 import { sendApplicationStatusEmail } from "../lib/uploads";
@@ -510,6 +510,8 @@ const AdminDashboard = ({ applications, reservations, db, appId, user, isAdmin }
         partnerType: data.partnerType || "internal",
         selectedProgram: PROGRAMS.find((p) => p.id === data.programId) || data.selectedProgram || null,
         manualEntry: data.manualEntry === true,
+        weekly: data.format === "week" || (!data.format && !data.manualEntry &&
+          formatMatchesDates("week", data.startDate || id, data.endDate || civilAdd(data.startDate || id, 6))),
         version: data.calendarVersion || 0,
       }))
       .sort((a, b) => a.startDate.localeCompare(b.startDate));
@@ -1425,6 +1427,7 @@ const handleAction = async (appDoc, date, status, reason = "") => {
                     <div className="bg-white border border-zinc-100 rounded-2xl px-4 py-3">
                       <p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-300 mb-1">Period</p>
                       <p className="text-sm font-black text-zinc-700">{schedule.startDate} ~ {schedule.endDate}</p>
+                      {schedule.weekly ? <p className="text-xs font-bold text-zinc-600">설치 {civilAdd(schedule.startDate, -1)} 오후 2시부터 · 철수 {schedule.endDate} 낮 12시까지</p> : null}
                     </div>
 
                     <div className="bg-white border border-zinc-100 rounded-2xl px-4 py-3">

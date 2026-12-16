@@ -42,10 +42,10 @@ test("일정 확정 UI가 사용하는 서버: 중첩 경합과 오래된 결제
   assert.equal(weeks.find(x => x.start === "2027-01-28").available, false);
   const held = (await readAvailability(db, now)).weeks[0];
   assert.equal(held.available, false);
-  assert.equal(held.reviewCount, 0);
-  assert.equal(held.submittedCount, 1);
+  assert.equal("reviewCount" in held, false);
+  assert.equal("submittedCount" in held, false);
   const laterChange = { applicationId: "inquiryB", version: 0, startDate: "2027-01-08", endDate: "2027-01-13" };
-  await assert.rejects(change("hold", laterChange, new Date("2027-01-08T00:00:00Z")), { statusCode: 409 });
+  await assert.rejects(change("hold", { ...laterChange, format: "flexible" }, new Date("2027-01-08T00:00:00Z")), { statusCode: 409 });
   await change("hold", { ...laterChange, startDate: "2027-01-14", endDate: "2027-01-20" });
   const confirm = { applicationId: "inquiryA", version: 1, paymentVerified: true, paymentReference: "ORDER_123" };
   await assert.rejects(change("confirm", { ...confirm, paymentVerified: false }), { statusCode: 400 });
@@ -70,9 +70,24 @@ test("일정 확정 UI가 사용하는 서버: 중첩 경합과 오래된 결제
   assert.equal(publicData.weeks[0].available, true);
   assert.equal(publicData.weeks[0].reviewCount, 1);
   assert.equal(publicData.weeks[0].submittedCount, 1);
-  assert.equal(publicData.weeks[1].reviewCount, 0);
-  assert.equal(publicData.weeks[1].submittedCount, 1);
+  assert.equal("reviewCount" in publicData.weeks[1], false);
+  assert.equal("submittedCount" in publicData.weeks[1], false);
   assert.equal(publicData.weeks[1].available, false);
   assert.doesNotMatch(JSON.stringify(publicData), /PRIVATE|inquiryB/);
   assert.equal((await app("historic").get()).get("status"), "confirmed");
+});
+
+test("정규 7일, 4일, 하루와 수동 일정이 동일한 잠금과 실제 점유 시간에 따름", async () => {
+  const earliest = new Date("2027-03-01T00:00:00Z");
+  await Promise.all(["setWeek", "adjacentWeek", "setupDay", "teardownDay", "sameFour", "laterFour"].map((id) => app(id).set({ trackType: "rental", status: "review" })));
+  const hold = (applicationId, format, startDate, endDate) => change("hold", { applicationId, version: 0, format, startDate, endDate }, earliest);
+  await hold("setWeek", "week", "2027-03-04", "2027-03-10");
+  await assert.rejects(hold("setupDay", "day", "2027-03-03", "2027-03-03"), { statusCode: 409 });
+  await assert.rejects(hold("teardownDay", "day", "2027-03-10", "2027-03-10"), { statusCode: 409 });
+  await assert.rejects(hold("sameFour", "four_day", "2027-03-04", "2027-03-07"), { statusCode: 409 });
+  await assert.rejects(change("create_block", { id: "manual_setup", title: "test setup", status: "planned", startDate: "2027-03-03", endDate: "2027-03-03" }, earliest), { statusCode: 409 });
+  await hold("adjacentWeek", "week", "2027-03-11", "2027-03-17");
+  await assert.rejects(hold("laterFour", "four_day", "2027-03-18", "2027-03-22"), { statusCode: 400 });
+  await hold("laterFour", "four_day", "2027-03-18", "2027-03-21");
+  assert.equal((await app("laterFour").get()).get("rentalFormat"), "four_day");
 });

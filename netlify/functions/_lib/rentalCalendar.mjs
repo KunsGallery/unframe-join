@@ -1,4 +1,4 @@
-import { civilAdd, civilDaysBetween, isThursday, parseCivilDate, rentalHorizon, rentalWeeks, seoulToday } from "../../../src/lib/rentalDates.js";
+import { civilAdd, civilDaysBetween, formatHorizon, formatMatchesDates, formatSlots, isStructuredRental, parseCivilDate, RENTAL_FORMATS, rentalHorizon, seoulToday, validateFormatRequest } from "../../../src/lib/rentalDates.js";
 import { applicationsPath, ROOT_PATH } from "./salonShared.mjs";
 
 export const reservationsPath = ROOT_PATH + "/reservations";
@@ -26,41 +26,57 @@ export const rangeOf = (record, id) => {
   if (parseCivilDate(end) === null || end < start) return null;
   return { start, end };
 };
+const HOUR_MS = 3_600_000;
+// Relative timeline in KST civil hours. All intervals are half-open.
+export const occupation = ({ start, end }, format = "flexible") =>
+  format === "week" ? {
+    start: parseCivilDate(civilAdd(start, -1)) + 14 * HOUR_MS,
+    end: parseCivilDate(end) + 12 * HOUR_MS,
+  } : { start: parseCivilDate(start), end: parseCivilDate(civilAdd(end, 1)) };
+export const occupationOverlaps = (a, b) => a.start < b.end && b.start < a.end;
 export const overlaps = (a, b) => a.start <= b.end && b.start <= a.end;
+const savedFormat = (data, range) =>
+  isStructuredRental(data.format) ? data.format :
+    data.format === "flexible" || data.manualEntry === true ? "flexible" :
+      formatMatchesDates("week", range.start, range.end) ? "week" : "flexible";
 export const blockingRanges = (docs, excludedId) => docs.flatMap(({ id, data }) => {
   if (id === excludedId || !blockStatuses.has(data.status)) return [];
   const range = rangeOf(data, id);
   // Historical rows with the literal 'undecided' key never represented a calendar day.
   // Other malformed active rows must be reconciled instead of treated as free.
   if (!range && id !== "미정") throw fail(503, "일부 일정에 날짜 확인이 필요합니다. 운영팀에 문의해 주세요.");
-  return range ? [range] : [];
+  if (!range) return [];
+  const format = savedFormat(data, range);
+  if (isStructuredRental(format) && !formatMatchesDates(format, range.start, range.end)) {
+    throw fail(503, "일부 일정에 날짜 확인이 필요합니다. 운영팀에 문의해 주세요.");
+  }
+  return [{ ...range, format }];
 });
 export const publicAvailability = (docs, now = new Date(), submissions = []) => {
   const counts = new Map();
   for (const record of submissions) {
-    // Count only actual structured 7-day submissions, never drafts, free-text inquiries,
-    // applications from other tracks or status transitions as additional submissions.
-    if (record.trackType !== "rental" || record.durationMode !== "week" ||
-        !validateWeekRequest(record.date, record.endDate, now)) continue;
-    const count = counts.get(record.date) || { submittedCount: 0, reviewCount: 0 };
+    const format = record.durationMode;
+    // Separate counts by exact calendar mode; flexible inquiries and drafts never appear.
+    if (record.trackType !== "rental" || !validateFormatRequest(format, record.date, record.endDate, now)) continue;
+    const key = format + "/" + record.date;
+    const count = counts.get(key) || { submittedCount: 0, reviewCount: 0 };
     count.submittedCount++;
     if (record.status === "review") count.reviewCount++;
-    counts.set(record.date, count);
+    counts.set(key, count);
   }
   const today = seoulToday(now);
-  const horizon = rentalHorizon(today);
-  const blocks = blockingRanges(docs).map(({ start, end }) => ({
-    start: start < today ? today : start,
-    end: end > civilAdd(horizon, 6) ? civilAdd(horizon, 6) : end,
-  })).filter(({ start, end }) => start <= end);
-  return {
-    today,
-    horizon,
-    weeks: rentalWeeks(today, horizon).map((week) => ({
-      ...week, available: !blocks.some((block) => overlaps(week, block)),
-      ...(counts.get(week.start) || { submittedCount: 0, reviewCount: 0 }),
-    })),
-  };
+  const blocks = blockingRanges(docs).map((range) => occupation(range, range.format));
+  const formats = Object.fromEntries(Object.keys(RENTAL_FORMATS).map((format) => {
+    const horizon = formatHorizon(format, today);
+    const slots = formatSlots(format, today, horizon).map((slot) => {
+      const reserved = occupation(slot, format);
+      const available = !blocks.some((block) => occupationOverlaps(reserved, block));
+      if (!available) return { ...slot, available: false };
+      return { ...slot, available: true, ...(counts.get(format + "/" + slot.start) || { submittedCount: 0, reviewCount: 0 }) };
+    });
+    return [format, { horizon, slots }];
+  }));
+  return { today, horizon: formats.week.horizon, weeks: formats.week.slots, formats };
 };
 const docsFrom = (snap) => snap.docs.map((entry) => ({ id: entry.id, data: entry.data() }));
 export const readAvailability = async (db, now = new Date()) => {
@@ -69,7 +85,7 @@ export const readAvailability = async (db, now = new Date()) => {
   return db.runTransaction(async (tx) => {
     const range = db.collection(applicationsPath).where("date", ">=", today)
       .where("date", "<=", rentalHorizon(today)).select("trackType", "durationMode", "date", "endDate", "status");
-    const operational = db.collection(reservationsPath).select("startDate", "endDate", "status");
+    const operational = db.collection(reservationsPath).select("startDate", "endDate", "status", "format", "manualEntry");
     const [blocks, forms] = await Promise.all([tx.get(operational), tx.get(range)]);
     return publicAvailability(docsFrom(blocks), now, forms.docs.map((record) => record.data()));
   }, { readOnly: true });
@@ -84,8 +100,9 @@ const validRange = (input, now, checkPast = true) => {
   }
   return { start, end };
 };
-const assertAvailable = (docs, range, excludedId) => {
-  if (blockingRanges(docs, excludedId).some((block) => overlaps(range, block))) {
+const assertAvailable = (docs, range, excludedId, format = "flexible") => {
+  const proposed = occupation(range, format);
+  if (blockingRanges(docs, excludedId).some((block) => occupationOverlaps(proposed, occupation(block, block.format)))) {
     throw fail(409, "이미 다른 일정과 겹칩니다. 캘린더를 확인해 주세요.");
   }
 };
@@ -134,7 +151,7 @@ export const applyCalendarChange = async (db, input, now = new Date()) => {
         const title = clean(input.title);
         if (!title || !manualStatuses.has(input.status)) throw fail(400, "일정 제목과 상태를 확인해 주세요.");
         tx.set(reservationRef, {
-          ...saveRange(range), status: input.status, manualEntry: true, blockTitle: title,
+          ...saveRange(range), format: "flexible", status: input.status, manualEntry: true, blockTitle: title,
           blockOwner: clean(input.owner) || "UNFRAME", partnerType: clean(input.partnerType), selectedProgram: null,
           confirmedTitle: title, confirmedArtist: clean(input.owner) || "UNFRAME",
           programId: clean(input.programId, 80), updatedAt: now, calendarVersion: versionOf(current) + 1,
@@ -148,12 +165,16 @@ export const applyCalendarChange = async (db, input, now = new Date()) => {
         if (["confirmed", "cancelled", "rejected"].includes(app.status)) throw fail(409, "이 문의는 새로 보류할 수 없습니다.");
         if (current || app.status === "payment_pending") throw fail(409, "이미 결제 대기 중입니다. 날짜를 바꾸려면 먼저 기존 요청을 정리해 주세요.");
         const range = validRange(input, now);
-        assertAvailable(docs, range, reservationRef.id);
+        const format = input.format ?? (isStructuredRental(app.durationMode) ? app.durationMode : "flexible");
+        if (format !== "flexible" && !formatMatchesDates(format, range.start, range.end)) {
+          throw fail(400, "대관 유형과 실제 시작일·종료일을 맞춰 주세요. 다른 기간이면 개별 일정을 선택해 주세요.");
+        }
+        assertAvailable(docs, range, reservationRef.id, format);
         tx.set(reservationRef, {
-          ...saveRange(range), status: "payment_pending", applicationId: id, updatedAt: now,
+          ...saveRange(range), format, status: "payment_pending", applicationId: id, updatedAt: now,
           blockTitle: clean(app.title || app.exhibitionTitle), blockOwner: clean(app.name || app.stageName),
         });
-        Object.assign(appUpdate, saveApplicantRange(range), { status: "payment_pending" });
+        Object.assign(appUpdate, saveApplicantRange(range), { rentalFormat: format, status: "payment_pending" });
       } else {
         const range = current && rangeOf(current, reservationRef.id);
         if (current?.applicationId !== id || !range) throw fail(409, "관리 중인 일정이 없습니다. 기존 확정 건에는 별도 확인이 필요합니다.");
@@ -161,7 +182,7 @@ export const applyCalendarChange = async (db, input, now = new Date()) => {
           if (app.status !== "payment_pending" || current.status !== "payment_pending") throw fail(409, "결제 대기 중인 문의만 확정할 수 있습니다.");
           if (app.rentalStartDate !== range.start || app.rentalEndDate !== range.end) throw fail(409, "문의의 일정이 변경되었습니다. 다시 확인해 주세요.");
           if (recordedPayment && recordedPayment.applicationId !== id) throw fail(409, "다른 문의에서 이미 사용한 결제 확인 번호입니다.");
-          assertAvailable(docs, range, reservationRef.id);
+          assertAvailable(docs, range, reservationRef.id, savedFormat(current, range));
           tx.set(payRef, { applicationId: id, recordedAt: now });
           tx.update(reservationRef, { status: "confirmed", updatedAt: now });
           Object.assign(appUpdate, { status: "confirmed", approvedAt: now });
@@ -170,7 +191,7 @@ export const applyCalendarChange = async (db, input, now = new Date()) => {
           if (!["payment_pending", "confirmed"].includes(app.status)) throw fail(409, "이미 해제된 일정입니다.");
           tx.delete(reservationRef);
           Object.assign(appUpdate, {
-            status: "review", rentalStartDate: null, rentalEndDate: null, rentalReleasedAt: now,
+            status: "review", rentalStartDate: null, rentalEndDate: null, rentalFormat: null, rentalReleasedAt: now,
           });
         }
       }
@@ -181,6 +202,4 @@ export const applyCalendarChange = async (db, input, now = new Date()) => {
   });
 };
 
-export const validateWeekRequest = (start, end, now = new Date()) =>
-  isThursday(start) && parseCivilDate(end) !== null && end === civilAdd(start, 6) &&
-  start >= seoulToday(now) && start <= rentalHorizon(seoulToday(now));
+export const validateWeekRequest = (start, end, now = new Date()) => validateFormatRequest("week", start, end, now);

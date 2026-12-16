@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Send } from "lucide-react";
-import { rentalDisplay } from "../lib/rentalDates";
+import { isStructuredRental, RENTAL_FORMATS, rentalDisplay } from "../lib/rentalDates";
 import { fillContactFromProfile } from "../lib/profilePrefill";
 import { callSalonFunction } from "../lib/salonApi";
 import { ChapterPage, MarkFooter } from "./chapters/Chapters";
@@ -13,6 +13,7 @@ const inputClass = "min-h-12 w-full rounded-lg border border-zinc-300 bg-white p
 export default function RentalInquiryForm({ initial, user, initialProfileData, handleLogin, onBack, onViewInquiry }) {
   const [form, setForm] = useState(() => ({ ...INITIAL, supportScope: "공간 이용", ...initial }));
   const [status, setStatus] = useState("idle");
+  const structured = isStructuredRental(form.durationMode);
   const [error, setError] = useState("");
   const [inquiryId, setInquiryId] = useState("");
   useEffect(() => {
@@ -50,8 +51,8 @@ export default function RentalInquiryForm({ initial, user, initialProfileData, h
       <label className="grid gap-2 text-sm font-bold">담당자 이름<input required className={inputClass} value={form.name} onChange={e=>update("name",e.target.value)}/></label>
       <label className="grid gap-2 text-sm font-bold">연락처<input required type="tel" className={inputClass} value={form.phone} onChange={e=>update("phone",e.target.value)} placeholder="010-0000-0000"/></label>
       <label className="grid gap-2 text-sm font-bold">회신 이메일<input required type="email" className={inputClass} value={form.email || user?.email || ""} onChange={e=>update("email",e.target.value)}/></label>
-      <label className="grid gap-2 text-sm font-bold">희망 날짜{form.durationMode === "week" ? <span className={inputClass}>{rentalDisplay(form.date, form.endDate)}</span> : <><input type="date" className={inputClass} value={form.date} onChange={e=>update("date",e.target.value)}/><span className="text-xs font-normal text-zinc-500">미정이면 비워 두세요.</span></>}</label>
-      <label className="grid gap-2 text-sm font-bold">이용 시간 / 기간<input className={inputClass} value={form.hours} readOnly={form.durationMode === "week"} onChange={e=>update("hours",e.target.value)} placeholder="예: 3일, 오전 10시–오후 6시"/></label>
+      <label className="grid gap-2 text-sm font-bold">희망 날짜{structured ? <span className={inputClass}>{rentalDisplay(form.date, form.endDate)} · {RENTAL_FORMATS[form.durationMode].label}</span> : <><input type="date" className={inputClass} value={form.date} onChange={e=>update("date",e.target.value)}/><span className="text-xs font-normal text-zinc-500">미정이면 비워 두세요.</span></>}</label>
+      <label className="grid gap-2 text-sm font-bold">이용 시간 / 기간<input className={inputClass} value={form.hours} readOnly={structured} onChange={e=>update("hours",e.target.value)} placeholder="예: 3일, 오전 10시–오후 6시"/></label>
       <label className="grid gap-2 text-sm font-bold">예상 인원<input inputMode="numeric" className={inputClass} value={form.attendees} onChange={e=>update("attendees",e.target.value)} placeholder="미정 가능"/></label>
       <label className="grid gap-2 text-sm font-bold">예산 범위<input className={inputClass} value={form.budget} onChange={e=>update("budget",e.target.value)} placeholder="미정 가능"/></label>
       <label className="grid gap-2 text-sm font-bold sm:col-span-2">필요한 지원 범위<select className={inputClass} value={form.supportScope || "공간 이용"} onChange={e=>update("supportScope",e.target.value)}>{[...new Set([form.supportScope, ...SUPPORT_SCOPES])].filter(Boolean).map(value => <option key={value}>{value}</option>)}</select></label>

@@ -1,3 +1,4 @@
+import { civilAdd, formatSlots, seoulToday } from "../src/lib/rentalDates.js";
 import assert from "node:assert/strict";
 import { beforeEach, mock, test } from "node:test";
 
@@ -256,6 +257,23 @@ test("대관: 허용 필드만 저장하고 문의 유형을 서버가 정한다
   assert.equal(saved.applicantEmail, "a@example.com");
   assert.equal("junk" in saved, false);
   assert.equal("openCallAdminMemo" in saved, false);
+});
+
+test("대관: 정규 기간의 요일·길이·공개 기간은 서버에서 확인한다", async () => {
+  const today = seoulToday();
+  const mid = formatSlots("four_day", today)[0];
+  const one = formatSlots("day", today)[0];
+  assert.equal((await post(submit, rentalBody({ durationMode: "four_day", date: mid.start, endDate: civilAdd(mid.end, 1) }))).statusCode, 400);
+  assert.equal((await post(submit, rentalBody({ durationMode: "day", date: one.start, endDate: civilAdd(one.end, 1) }))).statusCode, 400);
+  assert.equal((await post(submit, rentalBody({ durationMode: "day", date: civilAdd(one.start, 35), endDate: civilAdd(one.end, 35) }))).statusCode, 400);
+  assert.equal((await post(submit, rentalBody({ durationMode: "unsupported" }))).statusCode, 400);
+  assert.equal((await post(submit, rentalBody({ durationMode: "four_day", date: mid.start, endDate: mid.end }))).statusCode, 201);
+  assert.equal(onlyApplication().durationMode, "four_day");
+  assert.equal(onlyApplication().hours, "4일");
+  store[APPLICATIONS] = {};
+  assert.equal((await post(submit, rentalBody({ durationMode: "day", date: one.start, endDate: one.end }))).statusCode, 201);
+  assert.equal(onlyApplication().durationMode, "day");
+  assert.equal(onlyApplication().date, onlyApplication().endDate);
 });
 
 test("대관·협업: 이메일을 비우면 로그인 이메일을 쓴다", async () => {

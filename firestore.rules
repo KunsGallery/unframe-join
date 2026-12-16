@@ -64,7 +64,7 @@ service cloud.firestore {
         !isSalonApplication(resource.data) &&
         (!isRentalApplication(resource.data) ||
           !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-            'status', 'selectedDate', 'rentalStartDate', 'rentalEndDate', 'approvedAt', 'calendarVersion'
+            'status', 'selectedDate', 'rentalStartDate', 'rentalEndDate', 'rentalFormat', 'approvedAt', 'calendarVersion'
           ]))
       ) || (
         isNonAnonymous() &&

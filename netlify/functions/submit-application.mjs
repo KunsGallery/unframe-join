@@ -12,7 +12,7 @@ import { isPrivateRef, keyFromPrivateRef, parseStoredKey } from "../../src/const
 import { adminDb, verifyUserRequest } from "./_lib/firebaseAdmin.mjs";
 import { notifyAdminOfInquiry, notifyApplicantOfInquiry } from "./_lib/inquiryNotifications.mjs";
 import { enforceRateLimit } from "./_lib/rateLimit.mjs";
-import { validateWeekRequest } from "./_lib/rentalCalendar.mjs";
+import { isStructuredRental, RENTAL_FORMATS, validateFormatRequest } from "../../src/lib/rentalDates.js";
 import { ROOT_PATH, applicationsPath, json, parseBody } from "./_lib/salonShared.mjs";
 
 const openCallsPath = `${ROOT_PATH}/openCalls`;
@@ -171,9 +171,11 @@ const buildRental = (body, identity) => {
   const name = required(text(body.name, 100, "담당자 이름"), "담당자 이름");
   const email = readEmail(body.email) || identity.email || "";
   const date = text(body.date, 40, "희망 날짜");
-  const week = body.durationMode === "week";
-  const endDate = week ? text(body.endDate, 40, "희망 종료일") : "";
-  if (week && !validateWeekRequest(date, endDate)) throw fail(400, "전시 기간을 달력에서 다시 선택해 주세요.");
+  const mode = body.durationMode ?? "flexible";
+  const structured = isStructuredRental(mode);
+  if (!structured && mode !== "flexible") throw fail(400, "대관 유형을 확인해 주세요.");
+  const endDate = structured ? text(body.endDate, 40, "희망 종료일") : "";
+  if (structured && !validateFormatRequest(mode, date, endDate)) throw fail(400, "대관 기간을 달력에서 다시 선택해 주세요.");
   return {
     trackType: "rental",
     inquiryType: "space-rental",
@@ -187,8 +189,8 @@ const buildRental = (body, identity) => {
     purpose: text(body.purpose, SHORT, "이용 목적"),
     date,
     endDate,
-    durationMode: week ? "week" : "flexible",
-    hours: text(body.hours, SHORT, "이용 시간 / 기간"),
+    durationMode: mode,
+    hours: structured ? RENTAL_FORMATS[mode].days + "일" : text(body.hours, SHORT, "이용 시간 / 기간"),
     attendees: text(body.attendees, 100, "예상 인원"),
     budget: text(body.budget, SHORT, "예산 범위"),
     supportScope: text(body.supportScope, SHORT, "필요한 지원 범위") || "공간 이용",
