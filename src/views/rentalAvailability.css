@@ -1,0 +1,35 @@
+.rental-month { margin: 0 auto; max-width: 47rem; background: #fff; border: 1px solid #d4d4d8; border-radius: 1rem; padding: clamp(.625rem, 2vw, 1.5rem); }
+.rental-month__nav { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .75rem; }
+.rental-month__nav h3 { font-size: clamp(1rem, 2vw, 1.25rem); font-weight: 800; }
+.rental-month__nav button { min-width: 44px; min-height: 44px; border: 1px solid #d4d4d8; border-radius: .5rem; display: grid; place-items: center; }
+.rental-month__nav button:disabled { opacity: .42; cursor: default; }
+.rental-month__table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 2px; }
+.rental-month__table th { text-align: center; padding-bottom: .25rem; font-size: .75rem; }
+.rental-month__table th:first-child { color: #a13639; }
+.rental-month__table th:nth-child(7) { color: #174d9b; }
+.rental-month__cell { position: relative; vertical-align: top; border-radius: .375rem; background: #f6f4ee; }
+.rental-month__cell.is-edge { background: #fafafa; }
+.rental-month__cell.is-edge .rental-month__number, .rental-month__cell.is-out .rental-month__number { color: #65656c; }
+.rental-month__cell.is-closed { background: repeating-linear-gradient(135deg,#eeeef0 0 7px,#e6e6e9 7px 8px); }
+.rental-month__cell.is-selected { background: #d9e8ff; color: #123d7e; }
+.rental-month__cell.is-today .rental-month__number { text-decoration: underline; text-underline-offset: .2rem; }
+.rental-month__day { display: flex; flex-direction: column; gap: .14rem; min-height: 4.65rem; padding: .22rem .11rem; text-align: center; width: 100%; border-radius: .375rem; line-height: 1.1; align-items: center; }
+.rental-month__number { display: block; font-size: clamp(.78rem, 2.2vw, 1.05rem); line-height: 1.25; }
+.rental-month__start:not(:disabled) { border: 1px solid #a3b8da; background-color: #eef5ff; color: #123d7e; cursor: pointer; }
+.rental-month__cell.is-selected .rental-month__start { background-color: #004aad; color: #fff; }
+.rental-month__start:focus-visible, .rental-month__nav button:focus-visible { outline: 3px solid #004aad; outline-offset: 2px; z-index: 1; }
+.rental-month__badge { font-weight: 800; font-size: clamp(.565rem, 1.5vw, .75rem); line-height: 1.2; }
+.rental-month__counts { display: flex; flex-direction: column; gap: .07rem; font-size: clamp(.565rem, 1.45vw, .75rem); word-break: keep-all; font-variant-numeric: tabular-nums; }
+.rental-month__counts span { white-space: nowrap; }
+.rental-month__counts span[data-long="true"] { font-size: .87em; }
+.rental-month__legend { margin-top: .65rem; color: #4b4b54; font-size: .75rem; line-height: 1.45; }
+.rental-month__selection { margin-top: .75rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; background: #f6f4ee; border-radius: .5rem; gap: .45rem .75rem; padding: .65rem; font-size: .85rem; }
+.rental-month__selection .ch-btn { min-height: 44px; font-size: .8rem; }
+@media (min-width: 390px) {
+  .rental-month__badge, .rental-month__counts { font-size: clamp(.625rem, 1.5vw, .75rem); }
+}
+@media (min-width: 640px) {
+  .rental-month__day { min-height: 5rem; gap: .2rem; padding: .3rem .25rem; }
+  .rental-month__table { border-spacing: 3px; }
+  .rental-month__selection { padding: .75rem .9rem; }
+}

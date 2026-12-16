@@ -25,3 +25,18 @@ export const rentalWeeks = (today, horizon = rentalHorizon(today)) => {
   return weeks;
 };
 export const rentalDisplay = (start, end) => start && end ? start + " ~ " + end : "";
+
+export const civilWeekday = (value) => new Date(parseCivilDate(value)).getUTCDay();
+export const shiftMonth = (month, offset) => {
+  const date = new Date(parseCivilDate(month + "-01"));
+  date.setUTCMonth(date.getUTCMonth() + offset);
+  return date.toISOString().slice(0, 7);
+};
+export const calendarMonth = (month) => {
+  const first = month + "-01";
+  const last = civilAdd(shiftMonth(month, 1) + "-01", -1);
+  const gridStart = civilAdd(first, -civilWeekday(first));
+  return Array.from({ length: Math.ceil((civilDaysBetween(gridStart, last) + 1) / 7) }, (_, row) =>
+    Array.from({ length: 7 }, (_, col) => civilAdd(gridStart, row * 7 + col))
+  );
+};

@@ -35,7 +35,18 @@ export const blockingRanges = (docs, excludedId) => docs.flatMap(({ id, data }) 
   if (!range && id !== "미정") throw fail(503, "일부 일정에 날짜 확인이 필요합니다. 운영팀에 문의해 주세요.");
   return range ? [range] : [];
 });
-export const publicAvailability = (docs, now = new Date()) => {
+export const publicAvailability = (docs, now = new Date(), submissions = []) => {
+  const counts = new Map();
+  for (const record of submissions) {
+    // Count only actual structured 7-day submissions, never drafts, free-text inquiries,
+    // applications from other tracks or status transitions as additional submissions.
+    if (record.trackType !== "rental" || record.durationMode !== "week" ||
+        !validateWeekRequest(record.date, record.endDate, now)) continue;
+    const count = counts.get(record.date) || { submittedCount: 0, reviewCount: 0 };
+    count.submittedCount++;
+    if (record.status === "review") count.reviewCount++;
+    counts.set(record.date, count);
+  }
   const today = seoulToday(now);
   const horizon = rentalHorizon(today);
   const blocks = blockingRanges(docs).map(({ start, end }) => ({
@@ -47,12 +58,22 @@ export const publicAvailability = (docs, now = new Date()) => {
     horizon,
     weeks: rentalWeeks(today, horizon).map((week) => ({
       ...week, available: !blocks.some((block) => overlaps(week, block)),
+      ...(counts.get(week.start) || { submittedCount: 0, reviewCount: 0 }),
     })),
   };
 };
 const docsFrom = (snap) => snap.docs.map((entry) => ({ id: entry.id, data: entry.data() }));
-export const readAvailability = async (db, now) =>
-  publicAvailability(docsFrom(await db.collection(reservationsPath).get()), now);
+export const readAvailability = async (db, now = new Date()) => {
+  const today = seoulToday(now);
+  // Same database snapshot, with field masking; no names/contact details are read for counts.
+  return db.runTransaction(async (tx) => {
+    const range = db.collection(applicationsPath).where("date", ">=", today)
+      .where("date", "<=", rentalHorizon(today)).select("trackType", "durationMode", "date", "endDate", "status");
+    const operational = db.collection(reservationsPath).select("startDate", "endDate", "status");
+    const [blocks, forms] = await Promise.all([tx.get(operational), tx.get(range)]);
+    return publicAvailability(docsFrom(blocks), now, forms.docs.map((record) => record.data()));
+  }, { readOnly: true });
+};
 
 const validRange = (input, now, checkPast = true) => {
   const start = input.startDate;

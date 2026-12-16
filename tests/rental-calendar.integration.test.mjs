@@ -16,11 +16,13 @@ const change = (action, input = {}, date = now) => applyCalendarChange(db, { act
 
 test("일정 확정 UI가 사용하는 서버: 중첩 경합과 오래된 결제 대기, 인접 주, 승인·취소, 공개 정보", async () => {
   await Promise.all([
-    app("inquiryA").set({ trackType: "rental", status: "review", name: "PRIVATE NAME", title: "PRIVATE TITLE", date: "" }),
-    app("inquiryB").set({ trackType: "rental", status: "review" }),
+    app("inquiryA").set({ trackType: "rental", status: "review", name: "PRIVATE NAME", title: "PRIVATE TITLE", date: "2027-01-07", endDate: "2027-01-13", durationMode: "week" }),
+    app("inquiryB").set({ trackType: "rental", status: "review", date: "2027-01-14", endDate: "2027-01-20", durationMode: "week" }),
+    app("flexible").set({ trackType: "rental", status: "review", date: "2027-01-07", durationMode: "flexible" }),
     app("historic").set({ trackType: "rental", status: "confirmed", selectedDate: "2027-01-28" }),
     slot("2027-01-28").set({ status: "confirmed", confirmedArtist: "PRIVATE LEGACY NAME" }),
   ]);
+  assert.equal((await readAvailability(db, now)).weeks[0].reviewCount, 1);
   await assert.rejects(change("hold", { applicationId: "inquiryA", version: 0, startDate: "", endDate: "" }), { statusCode: 400 });
   await assert.rejects(change("create_block", { id: "manual_legacy", title: "legacy", status: "planned", startDate: "2027-02-01", endDate: "2027-02-05" }), { statusCode: 409 });
   const [a, b] = await Promise.allSettled([
@@ -38,7 +40,10 @@ test("일정 확정 UI가 사용하는 서버: 중첩 경합과 오래된 결제
   assert.equal((await slot("rental_inquiryA").get()).get("status"), "payment_pending");
   const weeks = (await readAvailability(db, new Date("2027-01-08T00:00:00Z"))).weeks;
   assert.equal(weeks.find(x => x.start === "2027-01-28").available, false);
-  assert.equal((await readAvailability(db, now)).weeks[0].available, false);
+  const held = (await readAvailability(db, now)).weeks[0];
+  assert.equal(held.available, false);
+  assert.equal(held.reviewCount, 0);
+  assert.equal(held.submittedCount, 1);
   const laterChange = { applicationId: "inquiryB", version: 0, startDate: "2027-01-08", endDate: "2027-01-13" };
   await assert.rejects(change("hold", laterChange, new Date("2027-01-08T00:00:00Z")), { statusCode: 409 });
   await change("hold", { ...laterChange, startDate: "2027-01-14", endDate: "2027-01-20" });
@@ -63,6 +68,10 @@ test("일정 확정 UI가 사용하는 서버: 중첩 경합과 오래된 결제
   await change("delete_block", { id: manual.id, version: 2 });
   const publicData = await readAvailability(db, now);
   assert.equal(publicData.weeks[0].available, true);
+  assert.equal(publicData.weeks[0].reviewCount, 1);
+  assert.equal(publicData.weeks[0].submittedCount, 1);
+  assert.equal(publicData.weeks[1].reviewCount, 0);
+  assert.equal(publicData.weeks[1].submittedCount, 1);
   assert.equal(publicData.weeks[1].available, false);
   assert.doesNotMatch(JSON.stringify(publicData), /PRIVATE|inquiryB/);
   assert.equal((await app("historic").get()).get("status"), "confirmed");
