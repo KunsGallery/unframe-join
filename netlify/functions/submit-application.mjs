@@ -12,6 +12,7 @@ import { isPrivateRef, keyFromPrivateRef, parseStoredKey } from "../../src/const
 import { adminDb, verifyUserRequest } from "./_lib/firebaseAdmin.mjs";
 import { notifyAdminOfInquiry, notifyApplicantOfInquiry } from "./_lib/inquiryNotifications.mjs";
 import { enforceRateLimit } from "./_lib/rateLimit.mjs";
+import { validateWeekRequest } from "./_lib/rentalCalendar.mjs";
 import { ROOT_PATH, applicationsPath, json, parseBody } from "./_lib/salonShared.mjs";
 
 const openCallsPath = `${ROOT_PATH}/openCalls`;
@@ -169,6 +170,10 @@ const buildRental = (body, identity) => {
   requirePrivacyAgreement(body);
   const name = required(text(body.name, 100, "담당자 이름"), "담당자 이름");
   const email = readEmail(body.email) || identity.email || "";
+  const date = text(body.date, 40, "희망 날짜");
+  const week = body.durationMode === "week";
+  const endDate = week ? text(body.endDate, 40, "희망 종료일") : "";
+  if (week && !validateWeekRequest(date, endDate)) throw fail(400, "전시 기간을 달력에서 다시 선택해 주세요.");
   return {
     trackType: "rental",
     inquiryType: "space-rental",
@@ -180,7 +185,9 @@ const buildRental = (body, identity) => {
     email,
     applicantEmail: email,
     purpose: text(body.purpose, SHORT, "이용 목적"),
-    date: text(body.date, 40, "희망 날짜"),
+    date,
+    endDate,
+    durationMode: week ? "week" : "flexible",
     hours: text(body.hours, SHORT, "이용 시간 / 기간"),
     attendees: text(body.attendees, 100, "예상 인원"),
     budget: text(body.budget, SHORT, "예산 범위"),

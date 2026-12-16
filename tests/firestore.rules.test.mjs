@@ -132,8 +132,10 @@ after(async () => {
 });
 
 describe("reservations", () => {
-  test("비로그인 공개 read 허용", async () => {
-    await assertSucceeds(getDoc(reservationRef(publicDb())));
+  test("운영 일정은 관리자만 읽을 수 있다", async () => {
+    await assertFails(getDoc(reservationRef(publicDb())));
+    await assertFails(getDoc(reservationRef(ownerDb())));
+    await assertSucceeds(getDoc(reservationRef(adminDb())));
   });
 
   test("익명 사용자 create/update 거부", async () => {
@@ -160,14 +162,14 @@ describe("reservations", () => {
     await assertFails(updateDoc(reservationRef(ownerDb(), "2026-08-03"), { status: null }));
   });
 
-  test("관리자 create/update 허용", async () => {
-    await assertSucceeds(setDoc(reservationRef(adminDb(), "2026-08-02"), { status: "confirmed" }));
-    await assertSucceeds(updateDoc(reservationRef(adminDb()), { applicantCount: 2 }));
+  test("관리자도 브라우저에서 직접 일정을 등록하거나 변경할 수 없다", async () => {
+    await assertFails(setDoc(reservationRef(adminDb(), "2026-08-02"), { status: "confirmed" }));
+    await assertFails(updateDoc(reservationRef(adminDb()), { applicantCount: 2 }));
   });
 
-  test("일반 사용자 delete 거부, 관리자 delete 허용", async () => {
+  test("브라우저 직접 일정 삭제 거부", async () => {
     await assertFails(deleteDoc(reservationRef(ownerDb())));
-    await assertSucceeds(deleteDoc(reservationRef(adminDb())));
+    await assertFails(deleteDoc(reservationRef(adminDb())));
   });
 });
 
@@ -201,8 +203,11 @@ describe("applications — 기존 신청", () => {
     await assertFails(updateDoc(applicationRef(ownerDb(), "rental-owner"), { status: "confirmed" }));
   });
 
-  test("관리자 rental/open-call update 허용", async () => {
-    await assertSucceeds(updateDoc(applicationRef(adminDb(), "rental-owner"), { status: "confirmed" }));
+  test("관리자도 대관 상태·일정을 직접 바꿀 수 없다. 오픈콜 심사는 유지한다.", async () => {
+    await assertFails(updateDoc(applicationRef(adminDb(), "rental-owner"), { status: "confirmed" }));
+    await assertFails(updateDoc(applicationRef(adminDb(), "rental-owner"), { rentalStartDate: "2027-01-01" }));
+    await assertFails(deleteDoc(applicationRef(adminDb(), "rental-owner")));
+    await assertSucceeds(updateDoc(applicationRef(adminDb(), "rental-owner"), { updatedAt: new Date() }));
     await testEnv.withSecurityRulesDisabled((context) =>
       setDoc(applicationRef(context.firestore(), "open-call-owner"), openCallApplication())
     );

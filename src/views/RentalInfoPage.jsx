@@ -6,6 +6,7 @@ import { PROGRAMS } from "../constants/programs";
 import { SALON_EVENT_COLLECTION, formatSalonDateTime, toDate } from "../constants/salon";
 import { ChapterPage, FaqTiles, MarkFooter, Stages } from "./chapters/Chapters";
 import { VENUE_ADDRESS } from "./chapters/data";
+import RentalAvailability from "./RentalAvailability";
 
 const PROGRAM_FIELDS = ["on-blue", "on-ink", "on-lime", "on-coral"];
 const PROGRAM_BUTTONS = ["ch-btn--paper", "ch-btn--lime", "", ""];
@@ -91,6 +92,7 @@ export default function RentalInfoPage({ onBack, onContinue }) {
   const toInquiry = (overrides = {}) => onContinue({ title: trimmedTitle, ...overrides });
   const swatches = useMemo(() => [
     { href: "#programs", label: "프로그램", tone: "on-lime" },
+    { href: "#availability", label: "전시 가능 일정", tone: "on-blue" },
     { href: "#support", label: "UNFRAME이 맡는 일", tone: "on-coral" },
     { href: "#steps", label: "진행 절차", tone: "on-deep" },
     { href: "#faq", label: "자주 묻는 질문", tone: "on-ink" },
@@ -232,6 +234,8 @@ export default function RentalInfoPage({ onBack, onContinue }) {
           </button>
         </div>
       </section>
+
+      <RentalAvailability onContinue={toInquiry} />
 
       <section id="steps" className="ch-field on-paper">
         <div className="ch-intro">
