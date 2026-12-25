@@ -22,7 +22,7 @@ test("수요일부터 화요일, 인접 주는 겹치지 않고 같은 날은 �
   assert.equal(rentalWeeks("2027-01-06")[0].start, "2027-01-13");
   assert.equal(validateWeekRequest("2027-01-07", "2027-01-13", new Date("2027-01-04T15:00Z")), false, "예전 요일은 새로 받지 않는다");
   assert.equal(validateWeekRequest("2026-12-30", "2027-01-05", new Date("2027-01-04T15:00Z")), false);
-  assert.equal(weekScheduleText(a.start, a.end), "설치 2027-01-05 오후 2시부터 · 전시 2027-01-06 ~ 2027-01-11 · 철수 2027-01-12 낮 12시까지");
+  assert.equal(weekScheduleText(a.start, a.end).replaceAll("\u00a0", " "), "설치 2027-01-05 오후 2시부터 · 전시 2027-01-06 ~ 2027-01-11 · 철수 2027-01-12 낮 12시까지");
 });
 
 test("공개 응답은 기간과 가능 여부만 표시하고 오래된 미결제 일정도 차단한다", () => {

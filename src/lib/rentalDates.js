@@ -72,9 +72,12 @@ export const savedFormatMatches = (format, start, end) =>
   formatMatchesDates(format, start, end) ||
   (format === "week" && parseCivilDate(start) !== null && civilWeekday(start) === 4 && end === civilAdd(start, 6));
 export const weekSchedule = (start, end) => ({ setup: civilAdd(start, -1), lastOpenDay: civilAdd(end, -1), removal: end });
+// Narrow screens break lines between the three parts, never inside one.
+const joinSchedule = (...parts) => parts.map((part) => part.replaceAll(" ", "\u00a0")).join(" · ");
+export const WEEK_SCHEDULE_NOTE = joinSchedule("설치 화요일 오후 2시부터", "전시 수요일부터 월요일까지 6일", "철수 다음 화요일 낮 12시까지");
 export const weekScheduleText = (start, end) => {
   const { setup, lastOpenDay, removal } = weekSchedule(start, end);
-  return `설치 ${setup} 오후 2시부터 · 전시 ${start} ~ ${lastOpenDay} · 철수 ${removal} 낮 12시까지`;
+  return joinSchedule(`설치 ${setup} 오후 2시부터`, `전시 ${start} ~ ${lastOpenDay}`, `철수 ${removal} 낮 12시까지`);
 };
 export const validateFormatRequest = (format, start, end, now = new Date()) => {
   if (!formatMatchesDates(format, start, end)) return false;

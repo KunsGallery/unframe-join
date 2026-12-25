@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
-import { calendarMonth, RENTAL_FORMATS, rentalDisplay, seoulToday, shiftMonth, weekScheduleText } from "../../lib/rentalDates";
+import { calendarMonth, RENTAL_FORMATS, rentalDisplay, seoulToday, shiftMonth, WEEK_SCHEDULE_NOTE, weekScheduleText } from "../../lib/rentalDates";
 import "./rentalAvailability.css";
 
 const weekdays = ["일", "월", "화", "수", "목", "금", "토"];
@@ -106,7 +106,7 @@ export default function RentalAvailability({ onContinue }) {
                 </button>
               ))}
             </div>
-            {format === "week" ? <p className="rental-month__schedule-note">설치 화요일 오후 2시부터 · 전시 수요일부터 월요일까지 6일 · 철수 다음 화요일 낮 12시까지</p> : null}
+            {format === "week" ? <p className="rental-month__schedule-note">{WEEK_SCHEDULE_NOTE}</p> : null}
             <div className="rental-month__nav">
               <button type="button" onClick={() => setVisitedMonth(shiftMonth(month, -1))} aria-label="이전 달" disabled={month <= currentMonth}><ChevronLeft size={20} /></button>
               <h3 aria-live="polite">{labelMonth(month)}</h3>
