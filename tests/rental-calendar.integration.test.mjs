@@ -125,3 +125,47 @@ test("문의 거절·자료 요청·삭제는 서버가 하고, 확보한 일정
   await assert.rejects(change("delete_application", { applicationId: "toHold", version: 1 }), { statusCode: 409 });
   await assert.rejects(change("delete_application", { applicationId: "openCall", version: 0 }), { statusCode: 404 });
 });
+
+test("관리자 화면이 보내는 그대로: 일정을 추가하면 공개 달력이 닫히고, 고치면 옮겨지고, 지우면 다시 열린다", async () => {
+  process.env.FIREBASE_PROJECT_ID = "demo-unframe-rental-calendar";
+  const { adminAuth } = await import("../netlify/functions/_lib/firebaseAdmin.mjs");
+  const { handler: manage } = await import("../netlify/functions/manage-rental-calendar.mjs");
+  const { handler: availability } = await import("../netlify/functions/rental-availability.mjs");
+  await db.recursiveDelete(db.collection("artifacts"));
+  adminAuth.verifyIdToken = async (token) => ({
+    uid: token, email: token === "admin" ? "gallerykuns@gmail.com" : "someone@example.com", email_verified: true, firebase: { sign_in_provider: "google.com" },
+  });
+  const send = (body, token = "admin") => manage({ httpMethod: "POST", headers: token ? { authorization: `Bearer ${token}` } : {}, body: JSON.stringify(body) });
+  const publicWeeks = async () => {
+    const response = await availability({ httpMethod: "GET" });
+    assert.equal(response.statusCode, 200);
+    assert.doesNotMatch(response.body, /비공개 전시|비공개 작가/);
+    return JSON.parse(response.body).formats;
+  };
+  const everySlot = (formats) => Object.values(formats).flatMap(({ slots }) => slots);
+
+  const empty = await publicWeeks();
+  assert.deepEqual(Object.keys(empty).sort(), ["day", "four_day", "week"]);
+  assert.ok(Object.values(empty).every(({ slots }) => slots.length > 0));
+  assert.ok(everySlot(empty).every((slot) => slot.available), "일정이 없으면 모든 날이 열린다");
+
+  const [first, second] = empty.week.slots.slice(2, 4);
+  const id = "manual_" + crypto.randomUUID();
+  const form = { id, title: "비공개 전시", owner: "비공개 작가", status: "planned", partnerType: "internal", programId: "" };
+  const add = { ...form, action: "create_block", version: 0, startDate: first.start, endDate: first.end };
+  assert.equal((await send(add, "")).statusCode, 401);
+  assert.equal((await send(add, "stranger")).statusCode, 403);
+  assert.equal((await send(add)).statusCode, 200);
+  const isOpen = async (slot) => (await publicWeeks()).week.slots.find(({ start }) => start === slot.start).available;
+  assert.equal(await isOpen(first), false);
+  assert.equal((await send({ ...add, id: "manual_" + crypto.randomUUID() })).statusCode, 409, "같은 기간에 두 번 넣을 수 없다");
+
+  const moved = empty.week.slots[6];
+  assert.equal((await send({ ...form, action: "edit_block", version: 1, startDate: moved.start, endDate: moved.end })).statusCode, 200);
+  assert.equal(await isOpen(first), true);
+  assert.equal(await isOpen(second), true);
+  assert.equal(await isOpen(moved), false);
+
+  assert.equal((await send({ action: "delete_block", id, version: 2 })).statusCode, 200);
+  assert.ok(everySlot(await publicWeeks()).every((slot) => slot.available));
+});
