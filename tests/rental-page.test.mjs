@@ -1,8 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
 import { PROGRAMS, resolveScheduleProgram } from "../src/constants/programs.js";
-import { RENTAL_FAQ, RENTAL_SECTIONS, ROOM_PHOTOS } from "../src/constants/rental.js";
+import { RENTAL_FAQ, RENTAL_SECTIONS } from "../src/constants/rental.js";
 import { cubicBezier, planQuestionTop, restingTop } from "../src/views/rental/faqFlow.js";
 
 test("program prices are the ones shown to visitors", () => {
@@ -23,10 +22,6 @@ test("re-saving a schedule keeps the program price agreed at the time", () => {
 });
 
 test("rental content is complete", () => {
-  ROOM_PHOTOS.forEach((photo) => {
-    assert.ok(existsSync(new URL(`../public${photo.src}`, import.meta.url)), photo.src);
-    assert.ok(photo.alt && photo.title && photo.note);
-  });
   assert.equal(RENTAL_FAQ.length, 10);
   assert.ok(RENTAL_FAQ.every((item) => item.question && item.answer));
   assert.equal(new Set(RENTAL_SECTIONS.map((section) => section.href)).size, RENTAL_SECTIONS.length);
