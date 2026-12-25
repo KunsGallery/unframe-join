@@ -168,6 +168,8 @@ export default function RentalInfoPage({ onBack, onContinue }) {
         <p className="rt-shared rv">
           <b>네 프로그램 모두 포함</b>
           {SHARED_PROGRAM_DETAILS.map((detail) => <span key={detail}>{detail}</span>)}
+        </p>
+        <p className="rt-shared rt-shared--extra rv">
           <b>{ATTENDANT_OPTION.label}</b>
           <span>{ATTENDANT_OPTION.title} ({ATTENDANT_OPTION.fee})</span>
         </p>
