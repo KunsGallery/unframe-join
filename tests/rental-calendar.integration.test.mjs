@@ -8,7 +8,7 @@ import { applicationsPath } from "../netlify/functions/_lib/salonShared.mjs";
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error("This test must only run against the Firestore Emulator");
 const firebase = initializeApp({ projectId: "demo-unframe-rental-calendar" }, "rental-integration");
 const db = getFirestore(firebase);
-const now = new Date("2027-01-06T15:00Z");
+const now = new Date("2027-01-05T15:00Z");
 after(async () => deleteApp(firebase));
 const app = (id) => db.collection(applicationsPath).doc(id);
 const slot = (id) => db.collection(reservationsPath).doc(id);
@@ -90,6 +90,26 @@ test("정규 7일, 4일, 하루와 수동 일정이 동일한 잠금과 실제 �
   await assert.rejects(hold("laterFour", "four_day", "2027-03-18", "2027-03-22"), { statusCode: 400 });
   await hold("laterFour", "four_day", "2027-03-18", "2027-03-21");
   assert.equal((await app("laterFour").get()).get("rentalFormat"), "four_day");
+  await Promise.all(["fourSetup", "fourRemoval", "fourTuesday", "weekAfterFour"].map((id) => app(id).set({ trackType: "rental", status: "review" })));
+  await assert.rejects(hold("fourSetup", "day", "2027-03-17", "2027-03-17"), { statusCode: 409 });
+  await assert.rejects(hold("fourRemoval", "day", "2027-03-22", "2027-03-22"), { statusCode: 409 });
+  await hold("fourTuesday", "day", "2027-03-23", "2027-03-23");
+  await hold("weekAfterFour", "week", "2027-03-25", "2027-03-31");
+});
+
+test("운영자가 7일 전시나 4일 대관으로 등록하면 설치·철수 시간까지 잡고 앞뒤 주는 열려 있다", async () => {
+  const block = { id: "manual_setup_kinds", title: "own show", status: "confirmed", startDate: "2027-07-08", endDate: "2027-07-14" };
+  const july = async () => (await readAvailability(db, now)).formats.week.slots.filter((s) => s.start >= "2027-07-01" && s.start <= "2027-07-15").map((s) => s.available);
+  await change("create_block", { ...block, format: "week" });
+  assert.equal((await slot(block.id).get()).get("format"), "week");
+  assert.deepEqual(await july(), [true, false, true]);
+  await change("edit_block", { ...block, version: 1, format: "flexible" });
+  assert.deepEqual(await july(), [true, false, false]);
+  await assert.rejects(change("edit_block", { ...block, version: 2, format: "four_day" }), { statusCode: 400 });
+  await change("edit_block", { ...block, version: 2, endDate: "2027-07-11", format: "four_day" });
+  assert.deepEqual(await july(), [true, false, true]);
+  await assert.rejects(change("create_block", { id: "manual_on_setup", title: "x", status: "planned", startDate: "2027-07-07", endDate: "2027-07-07" }), { statusCode: 409 });
+  await change("delete_block", { id: block.id, version: 3 });
 });
 
 test("운영 일정을 다시 저장해도 약속한 프로그램 내용과 가격이 남는다", async () => {

@@ -19,7 +19,8 @@ export const rentalHorizon = (today) => {
 };
 export const rentalWeeks = (today, horizon = rentalHorizon(today)) => {
   const weeks = [];
-  for (let start = today; start <= horizon; start = civilAdd(start, 1)) {
+  // The room is set up the day before, so a week opening today can no longer be booked.
+  for (let start = civilAdd(today, 1); start <= horizon; start = civilAdd(start, 1)) {
     if (isThursday(start)) weeks.push({ start, end: civilAdd(start, 6) });
   }
   return weeks;
@@ -41,6 +42,8 @@ export const calendarMonth = (month) => {
   );
 };
 
+// Stored dates never include the set-up day. 7 days: Thursday to the Wednesday it is cleared.
+// 4 days: Thursday to Sunday, cleared the Monday after. Both are set up on the Wednesday before.
 export const RENTAL_FORMATS = Object.freeze({
   week: Object.freeze({ label: "7일 전시", days: 7, startDays: [4], notice: "목~수 · 9개월 앞까지" }),
   four_day: Object.freeze({ label: "4일 대관", days: 4, startDays: [4], notice: "목~일 · 8주 앞까지" }),
@@ -54,7 +57,7 @@ export const formatSlots = (format, today, horizon = formatHorizon(format, today
   if (!isStructuredRental(format)) return [];
   if (format === "week") return rentalWeeks(today, horizon);
   const slots = [];
-  for (let start = today; start <= horizon; start = civilAdd(start, 1)) {
+  for (let start = format === "four_day" ? civilAdd(today, 1) : today; start <= horizon; start = civilAdd(start, 1)) {
     if (rules.startDays.includes(civilWeekday(start))) slots.push({ start, end: civilAdd(start, rules.days - 1) });
   }
   return slots;
@@ -67,5 +70,20 @@ export const formatMatchesDates = (format, start, end) =>
 export const validateFormatRequest = (format, start, end, now = new Date()) => {
   if (!formatMatchesDates(format, start, end)) return false;
   const today = seoulToday(now);
-  return start >= today && start <= formatHorizon(format, today);
+  return (format === "day" ? start >= today : start > today) && start <= formatHorizon(format, today);
+};
+export const SETUP_HOUR = 14;
+export const REMOVAL_HOUR = 12;
+export const setupSchedule = (format, start, end) =>
+  format === "week" ? { setup: civilAdd(start, -1), lastOpenDay: civilAdd(end, -1), removal: end } :
+    format === "four_day" ? { setup: civilAdd(start, -1), lastOpenDay: end, removal: civilAdd(end, 1) } : null;
+// Narrow screens break lines between the three parts, never inside one.
+const joinSchedule = (...parts) => parts.map((part) => part.replaceAll(" ", "\u00a0")).join(" · ");
+export const SCHEDULE_NOTES = Object.freeze({
+  week: joinSchedule("설치 수요일 오후 2시부터", "전시 목요일부터 화요일까지 6일", "철수 다음 수요일 낮 12시까지"),
+  four_day: joinSchedule("설치 수요일 오후 2시부터", "이용 목요일부터 일요일까지 4일", "철수 월요일 낮 12시까지"),
+});
+export const scheduleText = (format, start, end) => {
+  const plan = start && end ? setupSchedule(format, start, end) : null;
+  return plan && joinSchedule(`설치 ${plan.setup} 오후 2시부터`, `${format === "week" ? "전시" : "이용"} ${start} ~ ${plan.lastOpenDay}`, `철수 ${plan.removal} 낮 12시까지`);
 };

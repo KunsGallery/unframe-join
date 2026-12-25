@@ -1,4 +1,4 @@
-import { civilAdd, civilDaysBetween, formatHorizon, formatMatchesDates, formatSlots, isStructuredRental, parseCivilDate, RENTAL_FORMATS, rentalHorizon, seoulToday, validateFormatRequest } from "../../../src/lib/rentalDates.js";
+import { civilAdd, civilDaysBetween, formatHorizon, formatMatchesDates, formatSlots, isStructuredRental, parseCivilDate, REMOVAL_HOUR, RENTAL_FORMATS, rentalHorizon, seoulToday, SETUP_HOUR, setupSchedule, validateFormatRequest } from "../../../src/lib/rentalDates.js";
 import { resolveScheduleProgram } from "../../../src/constants/programs.js";
 import { applicationsPath, ROOT_PATH } from "./salonShared.mjs";
 
@@ -31,11 +31,13 @@ export const rangeOf = (record, id) => {
 };
 const HOUR_MS = 3_600_000;
 // Relative timeline in KST civil hours. All intervals are half-open.
-export const occupation = ({ start, end }, format = "flexible") =>
-  format === "week" ? {
-    start: parseCivilDate(civilAdd(start, -1)) + 14 * HOUR_MS,
-    end: parseCivilDate(end) + 12 * HOUR_MS,
+export const occupation = ({ start, end }, format = "flexible") => {
+  const plan = setupSchedule(format, start, end);
+  return plan ? {
+    start: parseCivilDate(plan.setup) + SETUP_HOUR * HOUR_MS,
+    end: parseCivilDate(plan.removal) + REMOVAL_HOUR * HOUR_MS,
   } : { start: parseCivilDate(start), end: parseCivilDate(civilAdd(end, 1)) };
+};
 export const occupationOverlaps = (a, b) => a.start < b.end && b.start < a.end;
 export const overlaps = (a, b) => a.start <= b.end && b.start <= a.end;
 const savedFormat = (data, range) =>
@@ -150,11 +152,15 @@ export const applyCalendarChange = async (db, input, now = new Date()) => {
         tx.delete(reservationRef);
       } else {
         const range = validRange(input, now, false);
-        assertAvailable(docs, range, id);
+        const format = ["week", "four_day"].includes(input.format) ? input.format : "flexible";
+        if (format !== "flexible" && !formatMatchesDates(format, range.start, range.end)) {
+          throw fail(400, "7일 전시와 4일 대관은 여는 목요일을 시작일로 입력해 주세요.");
+        }
+        assertAvailable(docs, range, id, format);
         const title = clean(input.title);
         if (!title || !manualStatuses.has(input.status)) throw fail(400, "일정 제목과 상태를 확인해 주세요.");
         tx.set(reservationRef, {
-          ...saveRange(range), format: "flexible", status: input.status, manualEntry: true, blockTitle: title,
+          ...saveRange(range), format, status: input.status, manualEntry: true, blockTitle: title,
           blockOwner: clean(input.owner) || "UNFRAME", partnerType: clean(input.partnerType),
           selectedProgram: resolveScheduleProgram(current?.selectedProgram, clean(input.programId, 80)),
           confirmedTitle: title, confirmedArtist: clean(input.owner) || "UNFRAME",
