@@ -52,7 +52,9 @@ export const blockingRanges = (docs, excludedId) => docs.flatMap(({ id, data }) 
   if (!range && id !== "미정") throw fail(503, "일부 일정에 날짜 확인이 필요합니다. 운영팀에 문의해 주세요.");
   if (!range) return [];
   const format = savedFormat(data, range);
-  if (isStructuredRental(format) && !formatMatchesDates(format, range.start, range.end)) {
+  // One-day records keep blocking their day whatever weekday the rules now offer.
+  const matches = format === "day" ? range.start === range.end : formatMatchesDates(format, range.start, range.end);
+  if (isStructuredRental(format) && !matches) {
     throw fail(503, "일부 일정에 날짜 확인이 필요합니다. 운영팀에 문의해 주세요.");
   }
   return [{ ...range, format }];

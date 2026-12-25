@@ -12,6 +12,7 @@ import {
   RENTAL_STEPS,
   ROOM_SIZE,
 } from "../constants/rental";
+import { openingNote, seoulToday } from "../lib/rentalDates";
 import { ChapterPage } from "./chapters/Chapters";
 import { PHOTO_CREDITS, VENUE_ADDRESS } from "./chapters/data";
 import RentalAvailability from "./rental/RentalAvailability";
@@ -37,6 +38,7 @@ export default function RentalInfoPage({ onBack, onContinue }) {
   const [title, setTitle] = useState("");
   const roomPhotos = useRoomPhotos();
   const trimmedTitle = title.trim();
+  const opening = openingNote(seoulToday());
   const toInquiry = (overrides = {}) => onContinue({ title: trimmedTitle, ...overrides });
 
   return (
@@ -54,6 +56,7 @@ export default function RentalInfoPage({ onBack, onContinue }) {
           <h1>인사동 108호를,<br />당신의 전시로<span className="rt-dot">.</span></h1>
           <p className="rt-hero__lead">
             UNFRAME의 공간을 전시, 팝업, 촬영, 토크에 빌려 드립니다.<br />일정과 비용은 문의 후 함께 정합니다.
+            {opening ? <><br />{opening}</> : null}
           </p>
           <form
             className="rt-plate"
