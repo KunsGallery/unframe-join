@@ -15,6 +15,7 @@ import LoadingOverlay from "./components/ui/LoadingOverlay";
 import ParticleBackground from "./components/ui/ParticleBackground";
 import Navbar from "./components/layout/Navbar";
 import Footer from "./components/layout/Footer";
+import { RENTAL_SECTIONS } from "./constants/rental";
 import { createFallbackOpenCall, pickActiveOpenCall } from "./constants/openCall";
 import { lazyPage } from "./lib/lazyPage";
 import ErrorBoundary from "./components/ui/ErrorBoundary";
@@ -486,6 +487,14 @@ const App = () => {
 
   if (loading) return <LoadingOverlay />;
 
+  // The rental page is dark from edge to edge and closes with its own footer.
+  const isRentalPage =
+    selectedTrack === "rental" &&
+    rentalMode === "detail" &&
+    !isSubmitSuccess &&
+    viewMode !== "my-page" &&
+    !(viewMode === "admin" && isAdmin);
+
   return (
     <div className="min-h-screen bg-[#fdfbf7] text-zinc-900 font-sans selection:bg-[#004aad] selection:text-white relative overflow-x-clip">
       <ParticleBackground />
@@ -515,6 +524,9 @@ const App = () => {
         handleLogin={handleLogin}
         handleSignOut={handleSignOut}
         reset={resetAll}
+        dark={isRentalPage}
+        subtitle={isRentalPage ? "SPACE RENTAL" : ""}
+        sections={isRentalPage ? RENTAL_SECTIONS : undefined}
       />
 
       <main className={`${viewMode === "admin" && isAdmin ? "max-w-[1920px]" : "max-w-7xl"} mx-auto px-4 md:px-6 pt-28 md:pt-32 pb-24 md:pb-32 relative z-10 text-left`}>
@@ -711,7 +723,7 @@ const App = () => {
         />
       ) : null}
 
-      <Footer />
+      {isRentalPage ? null : <Footer />}
     </div>
   );
 };

@@ -10,7 +10,7 @@ const SAMPLE = {
   applicantName: "[테스트] 홍길동",
   exhibitionTitle: "[테스트] 전시 제안",
   selectedDate: "2027-03-02",
-  selectedProgram: { name: "UN-FRAME", price: 280 },
+  selectedProgram: { name: "UN-FRAME", price: 250 },
   partnerType: "artist",
   applicationId: "test",
 };
