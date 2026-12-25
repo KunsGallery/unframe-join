@@ -23,6 +23,7 @@ const INQUIRIES = {
       ["예상 인원", "attendees"],
       ["예산 범위", "budget"],
       ["필요한 지원", "supportScope"],
+      ["전시장 지킴이", "attendant"],
       ["공간 활용 계획", "plan"],
       ["반입 장비 / 설치 요청", "equipment"],
     ],

@@ -1,5 +1,5 @@
 // Every program includes these, so each program's own details list only what sets it apart.
-export const SHARED_PROGRAM_DETAILS = ["디렉터 상주 및 전시 운영 지원", "Curatorial Note", "Exhibition OST"];
+export const SHARED_PROGRAM_DETAILS = ["Curatorial Note", "Exhibition OST"];
 
 export const PROGRAMS = [
   {

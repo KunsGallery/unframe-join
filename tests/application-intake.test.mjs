@@ -258,6 +258,17 @@ test("대관: 허용 필드만 저장하고 문의 유형을 서버가 정한다
   assert.equal("openCallAdminMemo" in saved, false);
 });
 
+test("대관: 지킴이는 고른 문의에만 남는다", async () => {
+  await post(submit, rentalBody());
+  assert.equal(onlyApplication().attendant, "");
+  store[APPLICATIONS] = {};
+  await post(submit, rentalBody({ attendant: "yes" }));
+  assert.equal(onlyApplication().attendant, "");
+  store[APPLICATIONS] = {};
+  await post(submit, rentalBody({ attendant: true }));
+  assert.equal(onlyApplication().attendant, "추가 희망");
+});
+
 test("대관·협업: 이메일을 비우면 로그인 이메일을 쓴다", async () => {
   await post(submit, rentalBody({ email: "" }));
   assert.equal(onlyApplication().applicantEmail, "owner@gmail.com");
