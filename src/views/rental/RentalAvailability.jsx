@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
-import { calendarMonth, civilAdd, RENTAL_FORMATS, rentalDisplay, seoulToday, shiftMonth } from "../../lib/rentalDates";
+import { calendarMonth, RENTAL_FORMATS, rentalDisplay, seoulToday, shiftMonth, weekScheduleText } from "../../lib/rentalDates";
 import "./rentalAvailability.css";
 
 const weekdays = ["일", "월", "화", "수", "목", "금", "토"];
@@ -106,7 +106,7 @@ export default function RentalAvailability({ onContinue }) {
                 </button>
               ))}
             </div>
-            {format === "week" ? <p className="rental-month__schedule-note">설치: 전시 시작 전 수요일 오후 2시부터 · 철수: 마지막 수요일 낮 12시까지</p> : null}
+            {format === "week" ? <p className="rental-month__schedule-note">설치 화요일 오후 2시부터 · 전시 수요일부터 월요일까지 6일 · 철수 다음 화요일 낮 12시까지</p> : null}
             <div className="rental-month__nav">
               <button type="button" onClick={() => setVisitedMonth(shiftMonth(month, -1))} aria-label="이전 달" disabled={month <= currentMonth}><ChevronLeft size={20} /></button>
               <h3 aria-live="polite">{labelMonth(month)}</h3>
@@ -123,7 +123,7 @@ export default function RentalAvailability({ onContinue }) {
             <div className="rental-month__selection" aria-live="polite">
               <div>
                 {selection ? <><strong>{rentalDisplay(selection.start, selection.end)}</strong><p>{[plan.label, countText(countsOf(selection))].filter(Boolean).join(" · ")}</p>
-                {format === "week" ? <p>설치 {civilAdd(selection.start, -1)} 오후 2시 · 철수 {selection.end} 낮 12시</p> : null}</> :
+                {format === "week" ? <p>{weekScheduleText(selection.start, selection.end)}</p> : null}</> :
                   <p>문의할 수 있는 날짜를 선택해 주세요.</p>}
                 {selectedOutsideMonth ? <p>선택 기간은 달을 넘겨도 유지됩니다.</p> : null}
               </div>

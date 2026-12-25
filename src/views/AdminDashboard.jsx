@@ -39,7 +39,7 @@ import AdminLink from "../components/ui/AdminLink";
 import StoredFileAnchor from "../components/ui/StoredFileAnchor";
 import DetailItem from "../components/ui/DetailItem";
 import { PROGRAMS } from "../constants/programs";
-import { civilAdd, civilDaysBetween, formatMatchesDates, parseCivilDate, rentalDisplay } from "../lib/rentalDates";
+import { civilAdd, civilDaysBetween, formatMatchesDates, parseCivilDate, rentalDisplay, savedFormatMatches, weekScheduleText } from "../lib/rentalDates";
 import { callSalonFunction } from "../lib/salonApi";
 import RentalCalendarControls from "./admin/RentalCalendarControls";
 import { sendApplicationStatusEmail } from "../lib/uploads";
@@ -151,6 +151,7 @@ const DEFAULT_MANUAL_BLOCK = {
   blockOwner: "",
   partnerType: "internal",
   selectedProgramId: "",
+  weekly: true,
 };
 
 const getStatusLabel = (status) => {
@@ -516,7 +517,7 @@ const AdminDashboard = ({ applications, reservations, db, appId, user, isAdmin }
         selectedProgram: data.selectedProgram || PROGRAMS.find((p) => p.id === data.programId) || null,
         manualEntry: data.manualEntry === true,
         weekly: data.format === "week" || (!data.format && !data.manualEntry &&
-          formatMatchesDates("week", data.startDate || id, data.endDate || civilAdd(data.startDate || id, 6))),
+          savedFormatMatches("week", data.startDate || id, data.endDate || civilAdd(data.startDate || id, 6))),
         version: data.calendarVersion || 0,
       }))
       .sort((a, b) => a.startDate.localeCompare(b.startDate));
@@ -537,11 +538,16 @@ const AdminDashboard = ({ applications, reservations, db, appId, user, isAdmin }
       blockOwner: schedule.owner,
       partnerType: schedule.partnerType,
       selectedProgramId: schedule.selectedProgram?.id || "",
+      weekly: schedule.weekly,
     });
     setEditingScheduleId(schedule.id);
     setEditingScheduleVersion(schedule.version);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
+
+  const manualEndDate = parseCivilDate(manualBlock.startDate) !== null && Number(manualBlock.durationDays) === 7
+    ? civilAdd(manualBlock.startDate, 6) : "";
+  const canBeWeekly = formatMatchesDates("week", manualBlock.startDate, manualEndDate);
 
   const handleCreateOrUpdateManualBlock = async () => {
     const days = Number(manualBlock.durationDays);
@@ -559,6 +565,7 @@ const AdminDashboard = ({ applications, reservations, db, appId, user, isAdmin }
         version: editingScheduleVersion,
         startDate: manualBlock.startDate,
         endDate: civilAdd(manualBlock.startDate, days - 1),
+        format: canBeWeekly && manualBlock.weekly ? "week" : "flexible",
         title: manualBlock.blockTitle,
         owner: manualBlock.blockOwner,
         status: manualBlock.blockStatus,
@@ -1330,6 +1337,29 @@ const handleAction = async (appDoc, date, status, reason = "") => {
               className="bg-zinc-50 border border-zinc-100 rounded-2xl px-5 py-4 font-bold outline-none"
             />
 
+            {canBeWeekly ? (
+              <label className="md:col-span-2 flex items-start gap-3 text-sm font-bold leading-6 text-zinc-700 break-keep">
+                <input
+                  type="checkbox"
+                  checked={manualBlock.weekly}
+                  onChange={(e) => setManualBlock((prev) => ({ ...prev, weekly: e.target.checked }))}
+                  className="mt-1 h-4 w-4 shrink-0 accent-[#004aad]"
+                />
+                <span>
+                  7일 전시로 등록 (화요일 교체)
+                  <span className="block font-medium text-zinc-600">
+                    {manualBlock.weekly
+                      ? weekScheduleText(manualBlock.startDate, manualEndDate)
+                      : "수요일 0시부터 다음 화요일 밤까지 잡습니다. 다음 주 7일 전시도 함께 닫힙니다."}
+                  </span>
+                </span>
+              </label>
+            ) : (
+              <p className="md:col-span-2 text-sm font-medium leading-6 text-zinc-600 break-keep">
+                7일 전시는 여는 수요일을 시작일로, 기간을 7일로 넣어 주세요. 설치하는 화요일은 자동으로 잡힙니다. 그 밖의 일정은 시작일부터 하루 단위로 잡힙니다.
+              </p>
+            )}
+
             <select
               value={manualBlock.blockStatus}
               onChange={(e) => setManualBlock((prev) => ({ ...prev, blockStatus: e.target.value }))}
@@ -1446,7 +1476,7 @@ const handleAction = async (appDoc, date, status, reason = "") => {
                     <div className="bg-white border border-zinc-100 rounded-2xl px-4 py-3">
                       <p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-300 mb-1">Period</p>
                       <p className="text-sm font-black text-zinc-700">{schedule.startDate} ~ {schedule.endDate}</p>
-                      {schedule.weekly ? <p className="text-xs font-bold text-zinc-600">설치 {civilAdd(schedule.startDate, -1)} 오후 2시부터 · 철수 {schedule.endDate} 낮 12시까지</p> : null}
+                      {schedule.weekly ? <p className="text-xs font-bold text-zinc-600">{weekScheduleText(schedule.startDate, schedule.endDate)}</p> : null}
                     </div>
 
                     <div className="bg-white border border-zinc-100 rounded-2xl px-4 py-3">

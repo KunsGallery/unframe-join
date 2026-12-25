@@ -1,4 +1,4 @@
-import { civilAdd, civilDaysBetween, formatHorizon, formatMatchesDates, formatSlots, isStructuredRental, parseCivilDate, RENTAL_FORMATS, rentalHorizon, seoulToday, validateFormatRequest } from "../../../src/lib/rentalDates.js";
+import { civilAdd, civilDaysBetween, formatHorizon, formatMatchesDates, formatSlots, isStructuredRental, parseCivilDate, RENTAL_FORMATS, rentalHorizon, savedFormatMatches, seoulToday, validateFormatRequest, weekSchedule } from "../../../src/lib/rentalDates.js";
 import { resolveScheduleProgram } from "../../../src/constants/programs.js";
 import { applicationsPath, ROOT_PATH } from "./salonShared.mjs";
 
@@ -33,7 +33,7 @@ const HOUR_MS = 3_600_000;
 // Relative timeline in KST civil hours. All intervals are half-open.
 export const occupation = ({ start, end }, format = "flexible") =>
   format === "week" ? {
-    start: parseCivilDate(civilAdd(start, -1)) + 14 * HOUR_MS,
+    start: parseCivilDate(weekSchedule(start, end).setup) + 14 * HOUR_MS,
     end: parseCivilDate(end) + 12 * HOUR_MS,
   } : { start: parseCivilDate(start), end: parseCivilDate(civilAdd(end, 1)) };
 export const occupationOverlaps = (a, b) => a.start < b.end && b.start < a.end;
@@ -41,7 +41,7 @@ export const overlaps = (a, b) => a.start <= b.end && b.start <= a.end;
 const savedFormat = (data, range) =>
   isStructuredRental(data.format) ? data.format :
     data.format === "flexible" || data.manualEntry === true ? "flexible" :
-      formatMatchesDates("week", range.start, range.end) ? "week" : "flexible";
+      savedFormatMatches("week", range.start, range.end) ? "week" : "flexible";
 export const blockingRanges = (docs, excludedId) => docs.flatMap(({ id, data }) => {
   if (id === excludedId || !blockStatuses.has(data.status)) return [];
   const range = rangeOf(data, id);
@@ -50,7 +50,7 @@ export const blockingRanges = (docs, excludedId) => docs.flatMap(({ id, data }) 
   if (!range && id !== "미정") throw fail(503, "일부 일정에 날짜 확인이 필요합니다. 운영팀에 문의해 주세요.");
   if (!range) return [];
   const format = savedFormat(data, range);
-  if (isStructuredRental(format) && !formatMatchesDates(format, range.start, range.end)) {
+  if (isStructuredRental(format) && !savedFormatMatches(format, range.start, range.end)) {
     throw fail(503, "일부 일정에 날짜 확인이 필요합니다. 운영팀에 문의해 주세요.");
   }
   return [{ ...range, format }];
@@ -150,11 +150,15 @@ export const applyCalendarChange = async (db, input, now = new Date()) => {
         tx.delete(reservationRef);
       } else {
         const range = validRange(input, now, false);
-        assertAvailable(docs, range, id);
+        const format = input.format === "week" ? "week" : "flexible";
+        if (format === "week" && !formatMatchesDates(format, range.start, range.end)) {
+          throw fail(400, "7일 전시는 여는 수요일부터 다음 화요일까지로 입력해 주세요.");
+        }
+        assertAvailable(docs, range, id, format);
         const title = clean(input.title);
         if (!title || !manualStatuses.has(input.status)) throw fail(400, "일정 제목과 상태를 확인해 주세요.");
         tx.set(reservationRef, {
-          ...saveRange(range), format: "flexible", status: input.status, manualEntry: true, blockTitle: title,
+          ...saveRange(range), format, status: input.status, manualEntry: true, blockTitle: title,
           blockOwner: clean(input.owner) || "UNFRAME", partnerType: clean(input.partnerType),
           selectedProgram: resolveScheduleProgram(current?.selectedProgram, clean(input.programId, 80)),
           confirmedTitle: title, confirmedArtist: clean(input.owner) || "UNFRAME",

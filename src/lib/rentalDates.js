@@ -8,7 +8,6 @@ export const parseCivilDate = (value) => {
 export const civilAdd = (value, days) =>
   new Date(parseCivilDate(value) + days * dayMs).toISOString().slice(0, 10);
 export const civilDaysBetween = (start, end) => (parseCivilDate(end) - parseCivilDate(start)) / dayMs;
-export const isThursday = (value) => parseCivilDate(value) !== null && new Date(parseCivilDate(value)).getUTCDay() === 4;
 export const seoulToday = (now = new Date()) => new Date(now.getTime() + 9 * 3_600_000).toISOString().slice(0, 10);
 export const rentalHorizon = (today) => {
   const date = new Date(parseCivilDate(today));
@@ -19,8 +18,9 @@ export const rentalHorizon = (today) => {
 };
 export const rentalWeeks = (today, horizon = rentalHorizon(today)) => {
   const weeks = [];
-  for (let start = today; start <= horizon; start = civilAdd(start, 1)) {
-    if (isThursday(start)) weeks.push({ start, end: civilAdd(start, 6) });
+  // The room is set up the day before opening, so a week opening today can no longer be booked.
+  for (let start = civilAdd(today, 1); start <= horizon; start = civilAdd(start, 1)) {
+    if (RENTAL_FORMATS.week.startDays.includes(civilWeekday(start))) weeks.push({ start, end: civilAdd(start, 6) });
   }
   return weeks;
 };
@@ -41,8 +41,10 @@ export const calendarMonth = (month) => {
   );
 };
 
+// A 7-day exhibition is stored from its opening day to its last day:
+// set up Tuesday 14:00, open Wednesday to Monday, cleared the next Tuesday by 12:00.
 export const RENTAL_FORMATS = Object.freeze({
-  week: Object.freeze({ label: "7일 전시", days: 7, startDays: [4], notice: "목~수 · 9개월 앞까지" }),
+  week: Object.freeze({ label: "7일 전시", days: 7, startDays: [3], notice: "수~화 · 9개월 앞까지" }),
   four_day: Object.freeze({ label: "4일 대관", days: 4, startDays: [4], notice: "목~일 · 8주 앞까지" }),
   day: Object.freeze({ label: "하루 대관", days: 1, startDays: [1, 2, 3], notice: "월·화·수 · 4주 앞까지" }),
 });
@@ -64,8 +66,18 @@ export const formatMatchesDates = (format, start, end) =>
   parseCivilDate(start) !== null && parseCivilDate(end) !== null &&
   RENTAL_FORMATS[format].startDays.includes(civilWeekday(start)) &&
   end === civilAdd(start, RENTAL_FORMATS[format].days - 1);
+// Until 2026-12-26 exhibitions changed over on Wednesday and were stored Thursday to Wednesday.
+// Those records keep their own days; only new requests must follow RENTAL_FORMATS.
+export const savedFormatMatches = (format, start, end) =>
+  formatMatchesDates(format, start, end) ||
+  (format === "week" && parseCivilDate(start) !== null && civilWeekday(start) === 4 && end === civilAdd(start, 6));
+export const weekSchedule = (start, end) => ({ setup: civilAdd(start, -1), lastOpenDay: civilAdd(end, -1), removal: end });
+export const weekScheduleText = (start, end) => {
+  const { setup, lastOpenDay, removal } = weekSchedule(start, end);
+  return `설치 ${setup} 오후 2시부터 · 전시 ${start} ~ ${lastOpenDay} · 철수 ${removal} 낮 12시까지`;
+};
 export const validateFormatRequest = (format, start, end, now = new Date()) => {
   if (!formatMatchesDates(format, start, end)) return false;
   const today = seoulToday(now);
-  return start >= today && start <= formatHorizon(format, today);
+  return (format === "week" ? start > today : start >= today) && start <= formatHorizon(format, today);
 };
