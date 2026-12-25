@@ -107,6 +107,7 @@ const seed = async () => {
       setDoc(doc(db, `${PUBLIC_DATA}/joinTracks/salon`), { title: "SALON" }),
       setDoc(doc(db, `${PUBLIC_DATA}/joinPopups/popup-1`), { title: "Popup" }),
       setDoc(doc(db, `${PUBLIC_DATA}/joinHome/settings`), { title: "JOIN" }),
+      setDoc(doc(db, `${PUBLIC_DATA}/joinHome/rentalPhotos`), { photos: [] }),
     ]);
   });
 };
@@ -297,6 +298,7 @@ describe("기존 공개 콘텐츠", () => {
     ["joinTracks", "salon"],
     ["joinPopups", "popup-1"],
     ["joinHome", "settings"],
+    ["joinHome", "rentalPhotos"],
   ]) {
     test(`${collectionName}: 공개 read`, async () => {
       await assertSucceeds(getDoc(doc(publicDb(), `${PUBLIC_DATA}/${collectionName}/${documentId}`)));

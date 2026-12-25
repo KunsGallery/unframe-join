@@ -48,6 +48,7 @@ import JoinHomeContentManager from "./admin/JoinHomeContentManager";
 import OpenCallMessageSettingsManager from "./admin/OpenCallMessageSettingsManager";
 import OpenCallManager from "./admin/OpenCallManager";
 import JoinTrackManager from "./admin/JoinTrackManager";
+import RentalPhotoManager from "./admin/RentalPhotoManager";
 import JoinPopupManager from "./admin/JoinPopupManager";
 import SalonManager from "./admin/SalonManager";
 import { isAdminEmail } from "../constants/admin";
@@ -66,6 +67,7 @@ const ADMIN_TABS = [
   { id: "joinHome", group: "사이트 콘텐츠", label: "메인 문구", description: "JoinHome 상단의 히어로와 브랜드 노트를 수정합니다." },
   { id: "joinTracks", group: "사이트 콘텐츠", label: "메인 입구", description: "JoinHome에서 보여줄 트랙의 문구와 상태를 조정합니다." },
   { id: "popups", group: "사이트 콘텐츠", label: "팝업", description: "JoinHome 팝업과 피쳐드 공지를 관리합니다." },
+  { id: "rentalPhotos", group: "사이트 콘텐츠", label: "대관 사진", description: "대관 페이지의 공간 사진과 설명을 바꿉니다." },
   { id: "system", group: "설정", label: "시스템", description: "메일·알림톡 발송 테스트, 오픈콜 메시지, 계정 상태를 확인합니다." },
 ];
 
@@ -1227,7 +1229,7 @@ const handleAction = async (appDoc, date, status, reason = "") => {
         </div>
       </div>
 
-      <div className="mx-auto grid max-w-[1800px] gap-5 px-4 md:px-6 lg:grid-cols-[210px_minmax(0,1fr)] lg:items-start">
+      <div className="mx-auto grid max-w-[1800px] grid-cols-[minmax(0,1fr)] gap-5 px-4 md:px-6 lg:grid-cols-[210px_minmax(0,1fr)] lg:items-start">
         <nav aria-label="관리자 메뉴" className="sticky top-3 z-30 rounded-xl border border-zinc-200 bg-white p-2 shadow-sm lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto">
           <div className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
             {ADMIN_TABS.map((tab, index) => {
@@ -1317,6 +1319,10 @@ const handleAction = async (appDoc, date, status, reason = "") => {
 
       <div className={`mt-6 ${activeAdminTab === "popups" ? "" : "hidden"}`}>
         <JoinPopupManager db={db} appId={appId} currentUser={user} />
+      </div>
+
+      <div className={`mt-6 ${activeAdminTab === "rentalPhotos" ? "" : "hidden"}`}>
+        <RentalPhotoManager db={db} appId={appId} currentUser={user} />
       </div>
 
       {activeAdminTab === "applications" ? (

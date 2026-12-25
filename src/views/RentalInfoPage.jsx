@@ -9,13 +9,13 @@ import {
   RENTAL_PHONE,
   RENTAL_SECTIONS,
   RENTAL_STEPS,
-  ROOM_PHOTOS,
   ROOM_SIZE,
 } from "../constants/rental";
 import { ChapterPage } from "./chapters/Chapters";
 import { PHOTO_CREDITS, VENUE_ADDRESS } from "./chapters/data";
 import RentalFaq from "./rental/RentalFaq";
 import RoomGallery from "./rental/RoomGallery";
+import { useRoomPhotos } from "./rental/useRoomPhotos";
 import "./rental/rental.css";
 
 const FEATURED_PROGRAM_ID = "un-frame";
@@ -33,6 +33,7 @@ const SectionHead = ({ id, title, children }) => (
 
 export default function RentalInfoPage({ onBack, onContinue }) {
   const [title, setTitle] = useState("");
+  const roomPhotos = useRoomPhotos();
   const trimmedTitle = title.trim();
   const toInquiry = (overrides = {}) => onContinue({ title: trimmedTitle, ...overrides });
 
@@ -79,7 +80,7 @@ export default function RentalInfoPage({ onBack, onContinue }) {
 
       <section id="room" className="rt-section rt-wrap" aria-labelledby="room-title">
         <SectionHead id="room-title" title="THE ROOM IN USE">108호가 실제로 쓰인 장면. 전시, 살롱, 설치 때 찍은 사진입니다.</SectionHead>
-        <RoomGallery photos={ROOM_PHOTOS} />
+        <RoomGallery photos={roomPhotos} />
         <p className="rt-room__note rv">
           <span>사진을 누르면 크게 볼 수 있습니다.</span>
           <a href="https://main.unframe.kr/exhibition" target="_blank" rel="noopener noreferrer">지난 전시 전체 보기 <ArrowUpRight size={14} /></a>

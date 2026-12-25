@@ -9,51 +9,6 @@ export const RENTAL_SECTIONS = [
 export const RENTAL_EMAIL = "support@unframe.kr";
 export const RENTAL_PHONE = "0502-5553-6671";
 
-// To swap a photo, replace the file in public/images/rental under the same name and update its texts here.
-// Frames crop to fit, so any landscape photo works; 1600px wide or more stays sharp in the enlarged view.
-export const ROOM_PHOTOS = [
-  {
-    src: "/images/rental/room-exhibition.webp",
-    frame: "wide",
-    tag: "Exhibition",
-    title: "All I Want For Christmas Is Art",
-    note: "2026.12 · 전시 전경",
-    alt: "작은 그림들이 흰 벽을 따라 걸린 108호 전시장, 지나가는 관람객은 흐릿하게 찍힘",
-  },
-  {
-    src: "/images/rental/room-salon.webp",
-    frame: "tall",
-    tag: "Salon",
-    title: "UNFRAME SALON Vol.2 〈아님 망고〉",
-    note: "2026.08 · 프로젝터 화면과 긴 나무 테이블",
-    alt: "긴 나무 테이블에 둘러앉은 참가자들의 뒷모습과 정면의 프로젝터 화면",
-  },
-  {
-    src: "/images/rental/room-entrance.webp",
-    frame: "base",
-    tag: "Salon",
-    title: "같은 날, 입구 쪽",
-    note: "2026.08 · 창과 나무 바닥",
-    alt: "입구 쪽 창과 나무 바닥, 오가는 참가자들",
-  },
-  {
-    src: "/images/rental/room-install-1.webp",
-    frame: "base",
-    tag: "Install",
-    title: "최재섭 《fOUR SEASON》 설치",
-    note: "2026.04 · 프리오프닝 준비",
-    alt: "천장 격자 아래에서 큰 그림을 벽에 거는 두 사람의 뒷모습",
-  },
-  {
-    src: "/images/rental/room-install-2.webp",
-    frame: "base",
-    tag: "Install",
-    title: "같은 전시, 벽 패널 작업",
-    note: "2026.04 · 프리오프닝 준비",
-    alt: "나무 틀이 있는 벽 패널을 손보는 사람",
-  },
-];
-
 export const ROOM_SIZE = [
   { value: "8 × 6.2", unit: "m", label: "직사각형 전시장" },
   { value: "3.8", unit: "m", label: "층고" },

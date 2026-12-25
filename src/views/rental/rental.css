@@ -143,8 +143,12 @@
 .rt-room { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: clamp(10px, 1.4vw, 18px); }
 .rt-shot { position: relative; grid-column: span 4; margin: 0; }
 .rt-shot--wide { grid-column: span 8; }
+.rt-shot--half { grid-column: span 6; }
+.rt-shot--full { grid-column: 1 / -1; }
 .rt-shot button { display: block; width: 100%; height: clamp(220px, 24vw, 330px); padding: 0; border: 0; overflow: hidden; background: #111; cursor: zoom-in; }
-.rt-shot--wide button, .rt-shot--tall button { height: clamp(280px, 34vw, 470px); }
+.rt-shot--wide button, .rt-shot--tall button, .rt-shot--full button { height: clamp(280px, 34vw, 470px); }
+.rt-shot--blank { height: clamp(220px, 24vw, 330px); background: #111; }
+.rt-shot--blank.rt-shot--wide, .rt-shot--blank.rt-shot--tall { height: clamp(280px, 34vw, 470px); }
 .rt-shot img { width: 100%; height: 100%; object-fit: cover; filter: saturate(0.9); transition: transform 1100ms var(--ease), filter 600ms; }
 .rt-shot button:hover img, .rt-shot button:focus-visible img { transform: scale(1.035); filter: none; }
 .rt-shot .rt-tag { position: absolute; top: 12px; left: 12px; pointer-events: none; }
@@ -273,7 +277,7 @@
   .rt-close > img { max-height: 260px; }
   .rt-close > img:last-child { display: none; }
   .rt-shot { grid-column: span 6; }
-  .rt-shot--wide { grid-column: 1 / -1; }
+  .rt-shot--wide, .rt-shot--full, .rt-shot.is-row { grid-column: 1 / -1; }
 }
 @media (max-width: 600px) {
   .rt-programs { grid-template-columns: minmax(0, 1fr); }
@@ -284,9 +288,9 @@
   .rt-plate__room { justify-items: start; padding: 10px 16px; font-size: 36px; }
   .rt-plate .rt-btn { width: 100%; }
   .rt-hero::after { background: linear-gradient(180deg, rgba(5, 5, 5, 0.45) 0%, rgba(5, 5, 5, 0.35) 22%, rgba(5, 5, 5, 0.72) 48%, rgba(5, 5, 5, 0.85) 72%, #050505 100%); }
-  .rt-shot, .rt-shot--wide { grid-column: 1 / -1; }
+  .rt-shot, .rt-shot--wide, .rt-shot--half { grid-column: 1 / -1; }
   .rt-shot button, .rt-shot--tall button { height: auto; aspect-ratio: 4 / 3; }
-  .rt-shot--wide button { height: auto; aspect-ratio: 16 / 9; }
+  .rt-shot--wide button, .rt-shot--full button { height: auto; aspect-ratio: 16 / 9; }
 }
 @media (prefers-reduced-motion: reduce) {
   .rt-viewer::backdrop { transition: none; }
