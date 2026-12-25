@@ -31,7 +31,7 @@ test("an attendant is offered as an extra, never as something every program incl
   const included = JSON.stringify([PROGRAMS, SHARED_PROGRAM_DETAILS, INCLUDED_ITEMS]);
   assert.doesNotMatch(included, /상주|지킴이/);
   assert.doesNotMatch(JSON.stringify(RENTAL_FAQ), /상주/);
-  assert.ok(ATTENDANT_OPTION.fee);
+  assert.match(ATTENDANT_OPTION.fee, /하루 5만원.*직원 일정이 되는 날만/);
   assert.match(RENTAL_FAQ.find((item) => item.question.includes("추가 비용")).answer, /지킴이/);
 });
 
