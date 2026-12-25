@@ -26,9 +26,7 @@ import {
 import {
   doc,
   updateDoc,
-  setDoc,
   deleteDoc,
-  runTransaction,
   serverTimestamp,
 } from "firebase/firestore";
 import {
@@ -40,8 +38,10 @@ import ApplicationOverview from "./admin/ApplicationOverview";
 import AdminLink from "../components/ui/AdminLink";
 import StoredFileAnchor from "../components/ui/StoredFileAnchor";
 import DetailItem from "../components/ui/DetailItem";
-import { PROGRAMS, resolveScheduleProgram } from "../constants/programs";
-import { addDays } from "../utils/date";
+import { PROGRAMS } from "../constants/programs";
+import { civilAdd, civilDaysBetween, formatMatchesDates, parseCivilDate, rentalDisplay } from "../lib/rentalDates";
+import { callSalonFunction } from "../lib/salonApi";
+import RentalCalendarControls from "./admin/RentalCalendarControls";
 import { sendApplicationStatusEmail } from "../lib/uploads";
 import NotificationTestPanel from "./admin/NotificationTestPanel";
 import JoinHomeContentManager from "./admin/JoinHomeContentManager";
@@ -141,7 +141,7 @@ const DashboardPanel = ({ children, className = "" }) => (
   </section>
 );
 
-const BLOCKING_STATUSES = ["confirmed", "planned", "preparing"];
+const BLOCKING_STATUSES = ["confirmed", "planned", "preparing", "payment_pending"];
 
 const DEFAULT_MANUAL_BLOCK = {
   startDate: "",
@@ -157,6 +157,7 @@ const getStatusLabel = (status) => {
   if (status === "planned") return "기획";
   if (status === "preparing") return "준비중";
   if (status === "confirmed") return "확정";
+  if (status === "payment_pending") return "결제 대기";
   if (status === "review") return "심사중";
   if (status === "rejected") return "거절";
   if (status === "additional_requested") return "추가자료 요청";
@@ -173,6 +174,9 @@ const isSalonApplication = (app) =>
 
 const isOpenCallApplication = (app) =>
   app?.trackType === "open-call" || Boolean(app?.openCallId || app?.openCallTitle);
+
+const isRentalInquiry = (app) =>
+  !isSalonApplication(app) && !isOpenCallApplication(app) && app?.trackType !== "collaboration";
 
 const getTrackLabel = (appOrTrackType) => {
   const app =
@@ -197,7 +201,7 @@ const getApplicationDateKey = (app) => {
 const getApplicationGroupLabel = (app) => {
   if (isSalonApplication(app)) return "SALON";
   if (isOpenCallApplication(app)) return "오픈콜";
-  return app?.selectedDate || "미정";
+  return app?.rentalStartDate || app?.date || app?.selectedDate || "미정";
 };
 
 const formatSentAt = (value) => {
@@ -454,6 +458,8 @@ const AdminDashboard = ({ applications, reservations, db, appId, user, isAdmin }
 
   const [manualBlock, setManualBlock] = useState(DEFAULT_MANUAL_BLOCK);
   const [editingScheduleId, setEditingScheduleId] = useState(null);
+  const [editingScheduleVersion, setEditingScheduleVersion] = useState(0);
+  const [calendarBusy, setCalendarBusy] = useState(false);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -498,156 +504,80 @@ const AdminDashboard = ({ applications, reservations, db, appId, user, isAdmin }
 
   const managedSchedules = useMemo(() => {
     return Object.entries(reservations || {})
-      .filter(([, data]) => BLOCKING_STATUSES.includes(data.status))
-      .map(([startDate, data]) => ({
-        id: startDate,
-        startDate,
-        endDate: data.endDate || addDays(startDate, 6),
+      .filter(([id, data]) => BLOCKING_STATUSES.includes(data.status) && parseCivilDate(data.startDate || id) !== null)
+      .map(([id, data]) => ({
+        id,
+        startDate: data.startDate || id,
+        endDate: data.endDate || civilAdd(data.startDate || id, 6),
         status: data.status,
-        title: data.confirmedTitle || data.blockTitle || "예약된 일정",
-        owner: data.confirmedArtist || data.blockOwner || "비공개",
+        title: data.blockTitle || data.confirmedTitle || "예약된 일정",
+        owner: data.blockOwner || data.confirmedArtist || "비공개",
         partnerType: data.partnerType || "internal",
-        selectedProgram: data.selectedProgram || null,
-        manualEntry: !!data.manualEntry,
+        selectedProgram: data.selectedProgram || PROGRAMS.find((p) => p.id === data.programId) || null,
+        manualEntry: data.manualEntry === true,
+        weekly: data.format === "week" || (!data.format && !data.manualEntry &&
+          formatMatchesDates("week", data.startDate || id, data.endDate || civilAdd(data.startDate || id, 6))),
+        version: data.calendarVersion || 0,
       }))
       .sort((a, b) => a.startDate.localeCompare(b.startDate));
   }, [reservations]);
 
-  const hasOverlap = (startDate, endDate, ignoreId = null) => {
-    return managedSchedules
-      .filter((schedule) => schedule.id !== ignoreId)
-      .some((schedule) => !(endDate < schedule.startDate || startDate > schedule.endDate));
-  };
-
   const resetManualBlockForm = () => {
     setManualBlock(DEFAULT_MANUAL_BLOCK);
     setEditingScheduleId(null);
+    setEditingScheduleVersion(0);
   };
 
   const handleEditSchedule = (schedule) => {
-    const matchedProgram = schedule.selectedProgram
-      ? PROGRAMS.find((p) => p.id === schedule.selectedProgram.id)
-      : null;
-
-    const start = new Date(schedule.startDate);
-    const end = new Date(schedule.endDate);
-    const diffDays = Math.round((end - start) / (1000 * 60 * 60 * 24)) + 1;
-
     setManualBlock({
       startDate: schedule.startDate,
-      durationDays: diffDays,
+      durationDays: civilDaysBetween(schedule.startDate, schedule.endDate) + 1,
       blockStatus: schedule.status,
       blockTitle: schedule.title,
       blockOwner: schedule.owner,
-      partnerType: schedule.partnerType || "internal",
-      selectedProgramId: matchedProgram?.id || "",
+      partnerType: schedule.partnerType,
+      selectedProgramId: schedule.selectedProgram?.id || "",
     });
-
     setEditingScheduleId(schedule.id);
+    setEditingScheduleVersion(schedule.version);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleCreateOrUpdateManualBlock = async () => {
-    if (!manualBlock.startDate || !manualBlock.blockTitle) {
-      alert("시작일과 이름을 입력해 주세요.");
+    const days = Number(manualBlock.durationDays);
+    if (calendarBusy) return;
+    if (parseCivilDate(manualBlock.startDate) === null || !manualBlock.blockTitle.trim() ||
+      !Number.isInteger(days) || days < 1 || days > 367) {
+      alert("시작일, 일정 이름과 기간(1~367일)을 확인해 주세요.");
       return;
     }
-
-    const durationDays = Math.max(1, Number(manualBlock.durationDays || 7));
-    const endDate = addDays(manualBlock.startDate, durationDays - 1);
-
-    if (hasOverlap(manualBlock.startDate, endDate, editingScheduleId)) {
-      alert("해당 기간은 이미 다른 일정과 겹칩니다.");
-      return;
-    }
-
-    const editedSchedule = managedSchedules.find((schedule) => schedule.id === editingScheduleId);
-    const selectedProgram = resolveScheduleProgram(editedSchedule?.selectedProgram, manualBlock.selectedProgramId);
-
-    const payload = {
-      status: manualBlock.blockStatus,
-      endDate,
-      manualEntry: true,
-      blockTitle: manualBlock.blockTitle,
-      blockOwner: manualBlock.blockOwner || "UNFRAME",
-      confirmedTitle: manualBlock.blockTitle,
-      confirmedArtist: manualBlock.blockOwner || "UNFRAME",
-      partnerType: manualBlock.partnerType,
-      selectedProgram,
-      applicantCount: 0,
-      writingCount: 0,
-      updatedAt: serverTimestamp(),
-    };
-
+    setCalendarBusy(true);
     try {
-      if (editingScheduleId && editingScheduleId !== manualBlock.startDate) {
-        await deleteDoc(
-          doc(
-            db,
-            "artifacts",
-            appId,
-            "public",
-            "data",
-            "reservations",
-            editingScheduleId
-          )
-        );
-      }
-
-      await setDoc(
-        doc(
-          db,
-          "artifacts",
-          appId,
-          "public",
-          "data",
-          "reservations",
-          manualBlock.startDate
-        ),
-        payload,
-        { merge: true }
-      );
-
-      const wasEditing = !!editingScheduleId;
+      await callSalonFunction("manage-rental-calendar", {
+        action: editingScheduleId ? "edit_block" : "create_block",
+        id: editingScheduleId || "manual_" + crypto.randomUUID(),
+        version: editingScheduleVersion,
+        startDate: manualBlock.startDate,
+        endDate: civilAdd(manualBlock.startDate, days - 1),
+        title: manualBlock.blockTitle,
+        owner: manualBlock.blockOwner,
+        status: manualBlock.blockStatus,
+        partnerType: manualBlock.partnerType,
+        programId: manualBlock.selectedProgramId,
+      });
       resetManualBlockForm();
-      alert(wasEditing ? "운영자 일정이 수정되었습니다." : "운영자 일정이 등록되었습니다.");
-    } catch (e) {
-      console.error(e);
-      alert(editingScheduleId ? "수정 실패" : "등록 실패");
-    }
+    } catch (e) { alert(e.message || "일정 저장에 실패했습니다."); }
+    finally { setCalendarBusy(false); }
   };
 
   const handleDeleteSchedule = async (schedule) => {
-    if (!schedule.manualEntry) {
-      alert("신청 승인으로 생성된 일정은 여기서 삭제할 수 없습니다.");
-      return;
-    }
-
-    const ok = window.confirm(`"${schedule.title}" 일정을 삭제하시겠습니까?`);
-    if (!ok) return;
-
+    if (calendarBusy || !schedule.manualEntry || !window.confirm("이 운영 일정을 삭제하시겠습니까?")) return;
+    setCalendarBusy(true);
     try {
-      await deleteDoc(
-        doc(
-          db,
-          "artifacts",
-          appId,
-          "public",
-          "data",
-          "reservations",
-          schedule.id
-        )
-      );
-
-      if (editingScheduleId === schedule.id) {
-        resetManualBlockForm();
-      }
-
-      alert("운영자 일정이 삭제되었습니다.");
-    } catch (e) {
-      console.error(e);
-      alert("삭제 실패");
-    }
+      await callSalonFunction("manage-rental-calendar", { action: "delete_block", id: schedule.id, version: schedule.version });
+      if (editingScheduleId === schedule.id) resetManualBlockForm();
+    } catch (e) { alert(e.message || "일정을 삭제하지 못했습니다."); }
+    finally { setCalendarBusy(false); }
   };
 
   const getReviewDraft = (app) =>
@@ -785,6 +715,17 @@ const handleAction = async (appDoc, date, status, reason = "") => {
       appDoc.id
     );
 
+    // Rental status shares a lock with the calendar, so the server changes it.
+    const isRental = isRentalInquiry(appDoc);
+    if (isRental && status === "delete" && !window.confirm("이 문의를 완전히 삭제할까요? 되돌릴 수 없습니다.")) return;
+    if (isRental) {
+      await callSalonFunction("manage-rental-calendar", {
+        applicationId: appDoc.id,
+        version: appDoc.calendarVersion || 0,
+        ...(status === "delete" ? { action: "delete_application" } : { action: "set_status", status }),
+      });
+    }
+
     if (appDoc.trackType === "open-call") {
       if (status === "delete") {
         await deleteDoc(appRef);
@@ -831,21 +772,6 @@ const handleAction = async (appDoc, date, status, reason = "") => {
         approvedAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
-
-      if (appDoc.trackType !== "collaboration") {
-        await setDoc(
-          doc(db, "artifacts", appId, "public", "data", "reservations", date),
-          {
-            status: "confirmed",
-            confirmedArtist: appDoc.stageName || appDoc.name,
-            confirmedTitle: appDoc.exhibitionTitle,
-            partnerType: appDoc.partnerType,
-            selectedProgram: appDoc.selectedProgram || null,
-            updatedAt: serverTimestamp(),
-          },
-          { merge: true }
-        );
-      }
 
       if (appDoc.applicantEmail && !mailAlreadySent) {
         try {
@@ -905,7 +831,7 @@ const handleAction = async (appDoc, date, status, reason = "") => {
       const kakaoAlreadySent = !!appDoc.additionalRequestedKakaoSentAt;
 
       await updateDoc(appRef, {
-        status: "additional_requested",
+        ...(isRental ? {} : { status: "additional_requested" }),
         requestMessage,
         requestUpdatedAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -969,7 +895,7 @@ const handleAction = async (appDoc, date, status, reason = "") => {
         const kakaoAlreadySent = !!appDoc.rejectedKakaoSentAt;
 
         await updateDoc(appRef, {
-          status: "rejected",
+          ...(isRental ? {} : { status: "rejected" }),
           rejectionReason: reason || "",
           reviewSummary: reviewDraft.reviewSummary || "",
           improvementSuggestions: reviewDraft.improvementSuggestions || "",
@@ -1030,34 +956,9 @@ const handleAction = async (appDoc, date, status, reason = "") => {
             console.error("reject kakao failed:", kakaoError);
           }
         }
-      } else {
+      } else if (!isRental) {
         await deleteDoc(appRef);
       }
-
-      const resRef = doc(
-        db,
-        "artifacts",
-        appId,
-        "public",
-        "data",
-        "reservations",
-        date
-      );
-
-      await runTransaction(db, async (t) => {
-        const snap = await t.get(resRef);
-        if (snap.exists()) {
-          const newCount = Math.max(0, (snap.data().applicantCount || 1) - 1);
-          t.update(resRef, {
-            status: newCount > 0 ? "review" : null,
-            confirmedArtist: null,
-            confirmedTitle: null,
-            partnerType: null,
-            selectedProgram: null,
-            applicantCount: newCount,
-          });
-        }
-      });
     }
 
     setRejectId(null);
@@ -1065,7 +966,7 @@ const handleAction = async (appDoc, date, status, reason = "") => {
     alert("Updated successfully.");
   } catch (e) {
     console.error(e);
-    alert("Action failed.");
+    alert(e.status ? e.message : "Action failed.");
     }
   };
 
@@ -1080,7 +981,7 @@ const handleAction = async (appDoc, date, status, reason = "") => {
           ? isSalonApplication(app)
           : applicationScope === "open-call"
           ? isOpenCallApplication(app)
-          : !isSalonApplication(app) && !isOpenCallApplication(app) && app.trackType !== "collaboration";
+          : isRentalInquiry(app);
 
       const matchesSearch =
         !term ||
@@ -1479,6 +1380,7 @@ const handleAction = async (appDoc, date, status, reason = "") => {
             </select>
 
             <button
+              disabled={calendarBusy}
               onClick={handleCreateOrUpdateManualBlock}
               className="md:col-span-2 bg-[#004aad] text-white rounded-2xl px-6 py-4 font-black uppercase tracking-[0.2em] hover:scale-[1.01] transition-all"
             >
@@ -1521,12 +1423,16 @@ const handleAction = async (appDoc, date, status, reason = "") => {
                     {schedule.manualEntry && (
                       <div className="flex items-center gap-2">
                         <button
+                          aria-label="운영 일정 수정"
+                          disabled={calendarBusy}
                           onClick={() => handleEditSchedule(schedule)}
                           className="w-10 h-10 rounded-full bg-white border border-zinc-200 flex items-center justify-center hover:bg-zinc-100 transition-all"
                         >
                           <Pencil size={15} />
                         </button>
                         <button
+                          aria-label="운영 일정 삭제"
+                          disabled={calendarBusy}
                           onClick={() => handleDeleteSchedule(schedule)}
                           className="w-10 h-10 rounded-full bg-white border border-red-200 text-red-500 flex items-center justify-center hover:bg-red-50 transition-all"
                         >
@@ -1540,6 +1446,7 @@ const handleAction = async (appDoc, date, status, reason = "") => {
                     <div className="bg-white border border-zinc-100 rounded-2xl px-4 py-3">
                       <p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-300 mb-1">Period</p>
                       <p className="text-sm font-black text-zinc-700">{schedule.startDate} ~ {schedule.endDate}</p>
+                      {schedule.weekly ? <p className="text-xs font-bold text-zinc-600">설치 {civilAdd(schedule.startDate, -1)} 오후 2시부터 · 철수 {schedule.endDate} 낮 12시까지</p> : null}
                     </div>
 
                     <div className="bg-white border border-zinc-100 rounded-2xl px-4 py-3">
@@ -1592,6 +1499,7 @@ const handleAction = async (appDoc, date, status, reason = "") => {
             <option value="review">심사중</option>
             <option value="confirmed">확정</option>
             <option value="approved">승인</option>
+            <option value="payment_pending">결제 대기</option>
             <option value="waitlisted">대기</option>
             <option value="rejected">거절</option>
             <option value="additional_requested">추가자료 요청</option>
@@ -1705,7 +1613,7 @@ const handleAction = async (appDoc, date, status, reason = "") => {
                                   : "bg-red-400"
                               }`}
                             >
-                              {listStatus}
+                              {listStatus === "payment_pending" ? "결제 대기" : listStatus}
                             </div>
 
                             <h4 className="text-2xl md:text-4xl font-black uppercase leading-tight wrap-break-word text-left">
@@ -1787,6 +1695,7 @@ const handleAction = async (appDoc, date, status, reason = "") => {
                               )}
                             </button>
 
+                            {applicationScope === "rental" ? <div className="mb-3"><RentalCalendarControls app={app} /></div> : null}
                             {isSalonApplication(app) ? (
                               <div className="rounded-2xl border border-[#004aad]/15 bg-[#004aad]/5 p-4 text-left">
                                 <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#004aad]">
@@ -1828,13 +1737,15 @@ const handleAction = async (appDoc, date, status, reason = "") => {
                               </div>
                             ) : (
                               <div className="flex flex-col gap-3 text-left">
-                                <button
-                                  disabled={app.status === "confirmed"}
-                                  onClick={() => handleAction(app, date, "confirmed")}
-                                  className="w-full py-5 bg-black text-white rounded-2xl font-black uppercase text-[10px] flex items-center justify-center gap-3 hover:bg-[#004aad] shadow-xl disabled:bg-zinc-100 transition-all text-center"
-                                >
-                                  Approve
-                                </button>
+                                {applicationScope === "rental" ? null : (
+                                  <button
+                                    disabled={app.status === "confirmed"}
+                                    onClick={() => handleAction(app, date, "confirmed")}
+                                    className="w-full py-5 bg-black text-white rounded-2xl font-black uppercase text-[10px] flex items-center justify-center gap-3 hover:bg-[#004aad] shadow-xl disabled:bg-zinc-100 transition-all text-center"
+                                  >
+                                    Approve
+                                  </button>
+                                )}
 
                                 <button
                                   onClick={() => {
@@ -1917,11 +1828,12 @@ const handleAction = async (appDoc, date, status, reason = "") => {
                                     <DetailItem label="연락처" value={app.phone || "-"} />
                                     <DetailItem label="회신 이메일" value={app.email || app.applicantEmail || "-"} />
                                     <DetailItem label="이용 목적" value={app.purpose || "-"} />
-                                    <DetailItem label="희망 날짜" value={app.date || "미정"} />
+                                    <DetailItem label="희망 날짜" value={rentalDisplay(app.date, app.endDate) || app.date || "미정"} />
                                     <DetailItem label="이용 시간 / 기간" value={app.hours || "미정"} />
                                     <DetailItem label="예상 인원" value={app.attendees || "미정"} />
                                     <DetailItem label="예산 범위" value={app.budget || "미정"} />
                                     <DetailItem label="필요한 지원 범위" value={app.supportScope || "공간 이용"} />
+                                    {app.attendant ? <DetailItem label="전시장 지킴이" value={app.attendant} /> : null}
                                   </div>
                                 ) : (
                                   <div className="grid gap-4 text-left">

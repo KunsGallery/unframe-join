@@ -26,10 +26,10 @@ service cloud.firestore {
         data.trackType == 'salon';
     }
 
-    // Availability is public, but only admins mutate it.
+    // Operational calendar contains private details. Public availability is a server projection.
     match /artifacts/unframe-join/public/data/reservations/{date} {
-      allow read: if true;
-      allow create, update, delete: if isAdmin();
+      allow read: if isAdmin();
+      allow write: if false;
     }
 
     // 관리자 전용 신청 메모. 신청자가 읽을 수 있는 신청 문서에 저장하지 않는다.
@@ -40,6 +40,10 @@ service cloud.firestore {
     // 참가자 오픈채팅 URL 등 공개 행사 문서에 둘 수 없는 SALON 설정.
     match /artifacts/unframe-join/admin/data/salonPrivate/{salonId} {
       allow read, write: if isAdmin();
+    }
+
+    function isRentalApplication(data) {
+      return !data.keys().hasAny(['trackType']) || data.trackType == 'rental';
     }
 
     // 2. 신청서 / 지원서 데이터
@@ -53,11 +57,15 @@ service cloud.firestore {
         resource.data.userId == request.auth.uid
       );
 
-      allow delete: if isAdmin();
+      allow delete: if isAdmin() && !isRentalApplication(resource.data);
 
       allow update: if (
         isAdmin() &&
-        !isSalonApplication(resource.data)
+        !isSalonApplication(resource.data) &&
+        (!isRentalApplication(resource.data) ||
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+            'status', 'selectedDate', 'rentalStartDate', 'rentalEndDate', 'rentalFormat', 'approvedAt', 'calendarVersion'
+          ]))
       ) || (
         isNonAnonymous() &&
         resource.data.userId == request.auth.uid &&

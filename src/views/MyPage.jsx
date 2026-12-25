@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import SalonImageAnswer from "../components/ui/SalonImageAnswer";
+import { civilAdd, rentalDisplay } from "../lib/rentalDates";
 import InquiryAnswers from "../components/ui/InquiryAnswers";
 import {
   ArrowLeft,
@@ -48,6 +49,11 @@ const EMPTY_PROFILE = {
 };
 
 const STATUS_META = {
+  payment_pending: {
+    label: "결제 대기",
+    className: "bg-amber-50 text-amber-700 border-amber-200",
+    icon: <Clock3 size={14} />,
+  },
   review: {
     label: "검토 중",
     className: "bg-zinc-100 text-zinc-600 border-zinc-200",
@@ -348,7 +354,13 @@ const ApplicationDetailPanel = ({ app }) => {
   if (app.inquiryType === "space-rental") return (
     <section className="min-w-0 rounded-lg border border-zinc-200 bg-white p-5 md:p-7">
       <div className="flex flex-wrap items-start justify-between gap-3"><h2 className="text-xl font-black">{app.title || "대관 문의"}</h2><StatusChip status={app.status} /></div>
-      <p className="my-4 text-sm leading-6 text-zinc-600">문의 내용을 검토한 뒤 입력하신 연락처로 안내드립니다. 이용 일정과 조건은 별도 협의로 확정됩니다.</p>
+      {app.rentalStartDate && app.rentalEndDate ? (
+        <div className="my-4 rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-sm leading-6">
+          <p className="font-bold">{app.status === "confirmed" ? "예약 확정" : "결제 대기"} · {rentalDisplay(app.rentalStartDate, app.rentalEndDate)}</p>
+          {app.rentalFormat === "week" ? <p>설치 {civilAdd(app.rentalStartDate, -1)} 오후 2시부터 · 철수 {app.rentalEndDate} 낮 12시까지</p> : null}
+          <p>{app.status === "confirmed" ? "일정이 확정되었습니다. 설치·철수 등 세부 사항은 담당자가 안내드립니다." : "일정을 확보해 두었습니다. 담당자가 결제 방법을 안내하고 확인 후 일정을 확정합니다."}</p>
+        </div>
+      ) : <p className="my-4 text-sm leading-6 text-zinc-600">{app.status === "confirmed" ? "기존에 확정한 일정은 담당자 안내를 확인해 주세요." : "문의 내용을 검토한 뒤 입력하신 연락처로 안내드립니다. 이용 일정과 조건은 별도 협의로 확정됩니다."}</p>}
       <InquiryAnswers application={app} />
     </section>
   );
