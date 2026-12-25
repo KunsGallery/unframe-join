@@ -73,7 +73,7 @@ ${body}
   };
 };
 
-const sendAdminMail = async (mail, fields, recipients) => {
+export const sendAdminMail = async (mail, fields, recipients) => {
   const { RESEND_API_KEY, MAIL_FROM, MAIL_TO_ADMIN } = process.env;
   if (!RESEND_API_KEY || !MAIL_FROM || !MAIL_TO_ADMIN) throw new Error("mail environment missing");
 
