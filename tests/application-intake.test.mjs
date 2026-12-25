@@ -272,7 +272,8 @@ test("대관: 지킴이는 고른 문의에만 남는다", async () => {
   assert.equal(onlyApplication().attendant, "추가 희망");
 });
 
-test("대관: 정규 기간의 요일·길이·공개 기간은 서버에서 확인한다", async () => {
+test("대관: 정규 기간의 요일·길이·공개 기간은 서버에서 확인한다", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2027-03-01T03:00:00Z") });
   const today = seoulToday();
   const mid = formatSlots("four_day", today)[0];
   const one = formatSlots("day", today)[0];
@@ -287,6 +288,20 @@ test("대관: 정규 기간의 요일·길이·공개 기간은 서버에서 확
   assert.equal((await post(submit, rentalBody({ durationMode: "day", date: one.start, endDate: one.end }))).statusCode, 201);
   assert.equal(onlyApplication().durationMode, "day");
   assert.equal(onlyApplication().date, onlyApplication().endDate);
+});
+
+test("대관: 여는 날 전 날짜는 개별 문의도 받지 않고, 날짜 미정과 여는 날 이후는 받는다", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-26T03:00:00Z") });
+  const january = await post(submit, rentalBody({ durationMode: "flexible", date: "2027-01-20", endDate: "" }));
+  assert.equal(january.statusCode, 400);
+  assert.match(january.body, /2027년 2월 1일부터/);
+  assert.equal((await post(submit, rentalBody({ durationMode: "week", date: "2027-01-28", endDate: "2027-02-03" }))).statusCode, 400);
+  assert.deepEqual(store[APPLICATIONS] ?? {}, {});
+  assert.equal((await post(submit, rentalBody({ durationMode: "flexible", date: "", endDate: "" }))).statusCode, 201);
+  store[APPLICATIONS] = {};
+  assert.equal((await post(submit, rentalBody({ durationMode: "flexible", date: "2027-02-02", endDate: "" }))).statusCode, 201);
+  store[APPLICATIONS] = {};
+  assert.equal((await post(submit, rentalBody({ durationMode: "week", date: "2027-02-04", endDate: "2027-02-10" }))).statusCode, 201);
 });
 
 test("대관·협업: 이메일을 비우면 로그인 이메일을 쓴다", async () => {

@@ -13,7 +13,7 @@ import { isPrivateRef, keyFromPrivateRef, parseStoredKey } from "../../src/const
 import { adminDb, verifyUserRequest } from "./_lib/firebaseAdmin.mjs";
 import { notifyAdminOfInquiry, notifyApplicantOfInquiry } from "./_lib/inquiryNotifications.mjs";
 import { enforceRateLimit } from "./_lib/rateLimit.mjs";
-import { isStructuredRental, RENTAL_FORMATS, validateFormatRequest } from "../../src/lib/rentalDates.js";
+import { isStructuredRental, openingNote, parseCivilDate, RENTAL_FORMATS, RENTAL_OPENS_ON, seoulToday, validateFormatRequest } from "../../src/lib/rentalDates.js";
 import { ROOT_PATH, applicationsPath, json, parseBody } from "./_lib/salonShared.mjs";
 
 const openCallsPath = `${ROOT_PATH}/openCalls`;
@@ -176,6 +176,9 @@ const buildRental = (body, identity) => {
   const structured = isStructuredRental(mode);
   if (!structured && mode !== "flexible") throw fail(400, "대관 유형을 확인해 주세요.");
   const endDate = structured ? text(body.endDate, 40, "희망 종료일") : "";
+  if (parseCivilDate(date) !== null && date < RENTAL_OPENS_ON && openingNote(seoulToday())) {
+    throw fail(400, openingNote(seoulToday()) + " 희망 날짜를 다시 골라 주세요.");
+  }
   if (structured && !validateFormatRequest(mode, date, endDate)) throw fail(400, "대관 기간을 달력에서 다시 선택해 주세요.");
   return {
     trackType: "rental",

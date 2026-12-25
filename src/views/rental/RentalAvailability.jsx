@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
-import { calendarMonth, civilAdd, RENTAL_FORMATS, rentalDisplay, seoulToday, shiftMonth } from "../../lib/rentalDates";
+import { calendarMonth, emptyWindowNote, openingNote, RENTAL_FORMATS, RENTAL_OPENS_ON, rentalDisplay, SCHEDULE_NOTES, scheduleText, seoulToday, shiftMonth } from "../../lib/rentalDates";
 import "./rentalAvailability.css";
 
 const weekdays = ["일", "월", "화", "수", "목", "금", "토"];
@@ -15,7 +15,7 @@ const countsOf = (week) => ({
 // Dates nobody has asked about yet show no numbers.
 const countText = ({ submitted, review }) => submitted > 0 ? "신청 " + submitted + "건, 심사중 " + review + "건" : "";
 
-function MonthCell({ date, month, today, lastDay, weeks, selection, onPick }) {
+function MonthCell({ date, month, today, firstDay, lastDay, weeks, selection, onPick }) {
   const starts = weeks.get(date);
   const active = starts?.available === true;
   const count = countsOf(starts);
@@ -23,7 +23,7 @@ function MonthCell({ date, month, today, lastDay, weeks, selection, onPick }) {
   const outside = onMonth(date) !== month;
   const chosen = Boolean(selection && date >= selection.start && date <= selection.end);
   const closed = Boolean(covering && !covering.available);
-  const openRange = date >= today && date <= lastDay;
+  const openRange = date >= firstDay && date <= lastDay;
   const cellLabel = dateLabel(date) + (chosen ? ", 선택한 기간" : closed ? ", 일정 있음" : "");
   const className = [
     "rental-month__cell", outside && "is-edge", !openRange && "is-out",
@@ -77,10 +77,13 @@ export default function RentalAvailability({ onContinue }) {
   const weeks = new Map((slots || []).map((slot) => [slot.start, slot]));
   const selection = weeks.get(startDate)?.available ? weeks.get(startDate) : null;
   const today = data?.today || seoulToday();
-  const currentMonth = onMonth(today);
+  const firstDay = today > RENTAL_OPENS_ON ? today : RENTAL_OPENS_ON;
+  const firstMonth = onMonth(firstDay);
+  const opening = openingNote(today);
+  const emptyNote = data ? emptyWindowNote(format, today) : "";
   const lastDay = slots?.at(-1)?.end || calendar?.horizon || today;
-  const endMonth = [onMonth(calendar?.horizon || today), onMonth(lastDay)].sort().at(-1);
-  const month = visitedMonth >= currentMonth && visitedMonth <= endMonth ? visitedMonth : currentMonth;
+  const endMonth = [firstMonth, onMonth(calendar?.horizon || today), onMonth(lastDay)].sort().at(-1);
+  const month = visitedMonth >= firstMonth && visitedMonth <= endMonth ? visitedMonth : firstMonth;
   const monthRows = calendarMonth(month);
   const selectedOutsideMonth = selection && (onMonth(selection.start) !== month || onMonth(selection.end) !== month);
 
@@ -89,6 +92,7 @@ export default function RentalAvailability({ onContinue }) {
       <div className="rt-head rv">
         <h2 id="availability-title">OPEN DATES<span className="rt-dot">.</span></h2>
         <p>대관 유형을 고르면 비어 있는 날짜가 보입니다. 문의를 보내도 일정이 바로 확정되지는 않습니다.</p>
+        {opening ? <p><b>{opening}</b></p> : null}
       </div>
       <div className="rental-month">
         {error ? (
@@ -106,16 +110,17 @@ export default function RentalAvailability({ onContinue }) {
                 </button>
               ))}
             </div>
-            {format === "week" ? <p className="rental-month__schedule-note">설치: 전시 시작 전 수요일 오후 2시부터 · 철수: 마지막 수요일 낮 12시까지</p> : null}
+            {SCHEDULE_NOTES[format] ? <p className="rental-month__schedule-note">{SCHEDULE_NOTES[format]}</p> : null}
+            {emptyNote ? <p role="status" className="rental-month__schedule-note">{emptyNote}</p> : null}
             <div className="rental-month__nav">
-              <button type="button" onClick={() => setVisitedMonth(shiftMonth(month, -1))} aria-label="이전 달" disabled={month <= currentMonth}><ChevronLeft size={20} /></button>
+              <button type="button" onClick={() => setVisitedMonth(shiftMonth(month, -1))} aria-label="이전 달" disabled={month <= firstMonth}><ChevronLeft size={20} /></button>
               <h3 aria-live="polite">{labelMonth(month)}</h3>
               <button type="button" onClick={() => setVisitedMonth(shiftMonth(month, 1))} aria-label="다음 달" disabled={month >= endMonth}><ChevronRight size={20} /></button>
             </div>
             <table className="rental-month__table" aria-label={labelMonth(month) + " " + plan.label + " 달력"}>
               <thead><tr>{weekdays.map((d) => <th key={d} scope="col">{d}</th>)}</tr></thead>
               <tbody>{monthRows.map((row) => <tr key={row[0]}>{row.map((date) =>
-                <MonthCell key={date} date={date} month={month} today={today} lastDay={lastDay}
+                <MonthCell key={date} date={date} month={month} today={today} firstDay={firstDay} lastDay={lastDay}
                   weeks={weeks} selection={selection} onPick={setStartDate} />
               )}</tr>)}</tbody>
             </table>
@@ -123,8 +128,8 @@ export default function RentalAvailability({ onContinue }) {
             <div className="rental-month__selection" aria-live="polite">
               <div>
                 {selection ? <><strong>{rentalDisplay(selection.start, selection.end)}</strong><p>{[plan.label, countText(countsOf(selection))].filter(Boolean).join(" · ")}</p>
-                {format === "week" ? <p>설치 {civilAdd(selection.start, -1)} 오후 2시 · 철수 {selection.end} 낮 12시</p> : null}</> :
-                  <p>문의할 수 있는 날짜를 선택해 주세요.</p>}
+                {SCHEDULE_NOTES[format] ? <p>{scheduleText(format, selection.start, selection.end)}</p> : null}</> :
+                  <p>{emptyNote ? "아직 고를 수 있는 날짜가 없습니다." : "문의할 수 있는 날짜를 선택해 주세요."}</p>}
                 {selectedOutsideMonth ? <p>선택 기간은 달을 넘겨도 유지됩니다.</p> : null}
               </div>
               <button type="button" className="rt-btn rt-btn--blue" disabled={!selection}

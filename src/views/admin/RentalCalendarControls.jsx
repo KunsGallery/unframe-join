@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { callSalonFunction } from "../../lib/salonApi";
-import { civilAdd, isStructuredRental, parseCivilDate, RENTAL_FORMATS, rentalDisplay, seoulToday } from "../../lib/rentalDates";
+import { isStructuredRental, parseCivilDate, RENTAL_FORMATS, rentalDisplay, SCHEDULE_NOTES, scheduleText, seoulToday } from "../../lib/rentalDates";
 
 const fieldClass = "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm";
 const actionClass = "rounded-lg bg-[#004aad] px-3 py-2 text-sm font-bold text-white disabled:opacity-50";
@@ -14,6 +14,7 @@ export default function RentalCalendarControls({ app }) {
   const [endDate, setEndDate] = useState("");
   const [format, setFormat] = useState(() => isStructuredRental(app.durationMode) ? app.durationMode : "flexible");
   const hasBlock = Boolean(app.rentalStartDate && app.rentalEndDate);
+  const schedule = scheduleText(app.rentalFormat, app.rentalStartDate, app.rentalEndDate);
   const pending = app.status === "payment_pending";
   const confirmed = app.status === "confirmed";
   const apply = async (action, fields) => {
@@ -37,7 +38,7 @@ export default function RentalCalendarControls({ app }) {
       {confirmed && !hasBlock ? <p>이전 방식으로 확정된 문의입니다. 기존 운영 일정과 먼저 대조해 주세요.</p> : null}
       {hasBlock ? <div>
         <p className="font-semibold">{rentalDisplay(app.rentalStartDate, app.rentalEndDate)} · {confirmed ? "예약 확정" : "결제 대기"}</p>
-        {app.rentalFormat === "week" ? <p>설치 {civilAdd(app.rentalStartDate, -1)} 오후 2시부터 · 철수 {app.rentalEndDate} 낮 12시까지</p> : null}
+        {schedule ? <p>{schedule}</p> : null}
       </div> : null}
       {!pending && !confirmed ? (
         <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void apply("hold", { startDate, endDate, format }); }}>
@@ -46,7 +47,7 @@ export default function RentalCalendarControls({ app }) {
             {Object.entries(RENTAL_FORMATS).map(([id, plan]) => <option key={id} value={id}>{plan.label}</option>)}
             <option value="flexible">개별 일정</option>
           </select></label>
-          {format === "week" ? <p>7일 전시는 시작 전 수요일 오후 2시부터 마지막 수요일 낮 12시까지 공간을 확보합니다.</p> : <p>선택한 시작일부터 종료일까지 날짜 단위로 공간을 확보합니다.</p>}
+          {SCHEDULE_NOTES[format] ? <p>시작일은 목요일, 종료일은 {format === "week" ? "다음 수요일" : "일요일"}로 넣어 주세요. {SCHEDULE_NOTES[format]}. 이 시간 전체를 확보합니다.</p> : <p>선택한 시작일부터 종료일까지 날짜 단위로 공간을 확보합니다.</p>}
           <div className="grid gap-2 sm:grid-cols-2">
             <label>확정할 시작일<input type="date" className={fieldClass} required min={seoulToday()} value={startDate} onChange={(e) => setStartDate(e.target.value)} /></label>
             <label>확정할 종료일<input type="date" className={fieldClass} required min={startDate || seoulToday()} value={endDate} onChange={(e) => setEndDate(e.target.value)} /></label>
