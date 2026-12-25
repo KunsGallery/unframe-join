@@ -40,7 +40,7 @@ import ApplicationOverview from "./admin/ApplicationOverview";
 import AdminLink from "../components/ui/AdminLink";
 import StoredFileAnchor from "../components/ui/StoredFileAnchor";
 import DetailItem from "../components/ui/DetailItem";
-import { PROGRAMS } from "../constants/programs";
+import { PROGRAMS, resolveScheduleProgram } from "../constants/programs";
 import { addDays } from "../utils/date";
 import { sendApplicationStatusEmail } from "../lib/uploads";
 import NotificationTestPanel from "./admin/NotificationTestPanel";
@@ -559,8 +559,8 @@ const AdminDashboard = ({ applications, reservations, db, appId, user, isAdmin }
       return;
     }
 
-    const selectedProgram =
-      PROGRAMS.find((p) => p.id === manualBlock.selectedProgramId) || null;
+    const editedSchedule = managedSchedules.find((schedule) => schedule.id === editingScheduleId);
+    const selectedProgram = resolveScheduleProgram(editedSchedule?.selectedProgram, manualBlock.selectedProgramId);
 
     const payload = {
       status: manualBlock.blockStatus,
