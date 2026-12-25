@@ -87,7 +87,7 @@ export const openingOf = (format) => {
 };
 const koreanDate = (value) => `${Number(value.slice(0, 4))}년 ${Number(value.slice(5, 7))}월 ${Number(value.slice(8, 10))}일`;
 const shortDate = (value) => koreanDate(value).replace(/^\d+년 /, "");
-export const openingNote = (today) => today < RENTAL_OPENS_ON ? `대관은 ${koreanDate(RENTAL_OPENS_ON)}부터 시작합니다. 문의는 지금 보내실 수 있습니다.` : "";
+export const openingNote = (today) => today < RENTAL_OPENS_ON ? `대관은 ${koreanDate(RENTAL_OPENS_ON)}부터, 문의는 지금부터 받습니다.` : "";
 export const emptyWindowNote = (format, today) => {
   if (format === "week" || formatSlots(format, today).length > 0) return "";
   const { start, selectableFrom } = openingOf(format);
