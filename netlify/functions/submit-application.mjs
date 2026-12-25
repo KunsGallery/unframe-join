@@ -8,6 +8,7 @@ import {
   getOpenCallDisplayStatus,
   normalizeOpenCallFormSettings,
 } from "../../src/constants/openCall.js";
+import { RENTAL_PRIVACY_VERSION } from "../../src/constants/rentalPrivacy.js";
 import { isPrivateRef, keyFromPrivateRef, parseStoredKey } from "../../src/constants/storedFiles.js";
 import { adminDb, verifyUserRequest } from "./_lib/firebaseAdmin.mjs";
 import { notifyAdminOfInquiry, notifyApplicantOfInquiry } from "./_lib/inquiryNotifications.mjs";
@@ -189,6 +190,8 @@ const buildRental = (body, identity) => {
     plan: required(text(body.plan, LONG, "공간 활용 계획"), "공간 활용 계획"),
     equipment: text(body.equipment, LONG, "반입 장비 / 설치 요청"),
     privacyAgreed: true,
+    privacyNoticeVersion: RENTAL_PRIVACY_VERSION,
+    agreedAt: new Date(),
   };
 };
 
