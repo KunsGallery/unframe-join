@@ -196,6 +196,11 @@
 .rt-included__list b { color: var(--rt-blue); font-size: 14px; font-weight: 500; }
 .rt-included__list h4 { margin-bottom: 4px; font-size: 16px; font-weight: 500; }
 .rt-included__list p { color: #4a463f; font-size: 15px; line-height: 1.65; }
+.rt-addon { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 18px; margin-bottom: 34px; padding: 22px 24px; border: 1px solid var(--rt-blue); }
+.rt-addon b { color: var(--rt-blue); font-size: 14px; font-weight: 500; }
+.rt-addon h4 { margin-bottom: 4px; font-size: 16px; font-weight: 500; }
+.rt-addon p { color: #4a463f; font-size: 15px; line-height: 1.65; }
+.rt-addon .rt-addon__fee { margin-top: 8px; color: var(--rt-ink); font-weight: 500; }
 .rt-tasks { padding: 22px 24px; background: #ebe7dd; }
 .rt-tasks h4 { margin-bottom: 10px; font-size: 15px; font-weight: 500; }
 .rt .rt-tasks ul { padding-left: 18px; list-style: disc; color: var(--rt-ink-soft); font-size: 15px; line-height: 1.7; }
@@ -281,7 +286,7 @@
 }
 @media (max-width: 600px) {
   .rt-programs { grid-template-columns: minmax(0, 1fr); }
-  .rt-included__list li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .rt-included__list li, .rt-addon { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .rt-size { grid-template-columns: minmax(0, 1fr); }
   .rt-size > div + div { padding-left: 0; border-left: 0; border-top: 1px solid var(--rt-line-ink); }
   .rt-plate { grid-template-columns: minmax(0, 1fr); }

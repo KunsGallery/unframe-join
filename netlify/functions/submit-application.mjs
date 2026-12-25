@@ -185,6 +185,7 @@ const buildRental = (body, identity) => {
     attendees: text(body.attendees, 100, "예상 인원"),
     budget: text(body.budget, SHORT, "예산 범위"),
     supportScope: text(body.supportScope, SHORT, "필요한 지원 범위") || "공간 이용",
+    attendant: body.attendant === true ? "추가 희망" : "",
     plan: required(text(body.plan, LONG, "공간 활용 계획"), "공간 활용 계획"),
     equipment: text(body.equipment, LONG, "반입 장비 / 설치 요청"),
     privacyAgreed: true,

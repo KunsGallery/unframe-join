@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Send } from "lucide-react";
+import { ATTENDANT_OPTION } from "../constants/rental";
 import { fillContactFromProfile } from "../lib/profilePrefill";
 import { callSalonFunction } from "../lib/salonApi";
 import { ChapterPage, MarkFooter } from "./chapters/Chapters";
 
 const PURPOSES = ["전시", "팝업·쇼룸", "촬영", "토크·워크숍", "기타"];
-const INITIAL = { title: "", organization: "", name: "", phone: "", email: "", purpose: PURPOSES[0], date: "", hours: "", attendees: "", plan: "", equipment: "", budget: "", privacyAgreed: false };
+const INITIAL = { title: "", organization: "", name: "", phone: "", email: "", purpose: PURPOSES[0], date: "", hours: "", attendees: "", plan: "", equipment: "", budget: "", attendant: false, privacyAgreed: false };
 const SUPPORT_SCOPES = ["공간 이용", "공간 이용 + 운영 지원 상담", "전시 기획·디렉팅 상담", "아직 미정"];
 const inputClass = "min-h-12 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm outline-none focus:border-[#004AAD] focus:ring-2 focus:ring-[#004AAD]/15";
 
@@ -54,6 +55,7 @@ export default function RentalInquiryForm({ initial, user, initialProfileData, h
       <label className="grid gap-2 text-sm font-bold">예상 인원<input inputMode="numeric" className={inputClass} value={form.attendees} onChange={e=>update("attendees",e.target.value)} placeholder="미정 가능"/></label>
       <label className="grid gap-2 text-sm font-bold">예산 범위<input className={inputClass} value={form.budget} onChange={e=>update("budget",e.target.value)} placeholder="미정 가능"/></label>
       <label className="grid gap-2 text-sm font-bold sm:col-span-2">필요한 지원 범위<select className={inputClass} value={form.supportScope || "공간 이용"} onChange={e=>update("supportScope",e.target.value)}>{[...new Set([form.supportScope, ...SUPPORT_SCOPES])].filter(Boolean).map(value => <option key={value}>{value}</option>)}</select></label>
+      <label className="flex items-start gap-3 rounded-lg border border-zinc-300 bg-white p-3 text-sm leading-6 sm:col-span-2"><input type="checkbox" checked={form.attendant} onChange={e=>update("attendant",e.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-[#004AAD]"/><span><b>{ATTENDANT_OPTION.title} 추가</b> ({ATTENDANT_OPTION.fee})<span className="block text-zinc-600">필요한 날짜나 시간이 정해졌다면 아래 공간 활용 계획에 적어 주세요.</span></span></label>
       <label className="grid gap-2 text-sm font-bold sm:col-span-2">공간 활용 계획<textarea required rows={5} className="w-full rounded-lg border border-zinc-300 p-3 text-sm outline-none focus:border-[#004AAD] focus:ring-2 focus:ring-[#004AAD]/15" value={form.plan} onChange={e=>update("plan",e.target.value)} placeholder="행사 내용과 공간을 어떻게 사용할지 적어 주세요."/></label>
       <label className="grid gap-2 text-sm font-bold sm:col-span-2">반입 장비 / 설치 요청<textarea rows={3} className="w-full rounded-lg border border-zinc-300 p-3 text-sm outline-none focus:border-[#004AAD] focus:ring-2 focus:ring-[#004AAD]/15" value={form.equipment} onChange={e=>update("equipment",e.target.value)} placeholder="없으면 비워 두세요."/></label>
       <label className="flex items-start gap-3 text-sm font-medium leading-6 text-zinc-700 sm:col-span-2"><input type="checkbox" checked={form.privacyAgreed} onChange={e=>update("privacyAgreed",e.target.checked)} className="mt-1 h-4 w-4 accent-[#004AAD]"/>문의 검토와 회신을 위한 개인정보 수집 및 이용에 동의합니다.</label>

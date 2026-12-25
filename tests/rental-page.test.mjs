@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { PROGRAMS, resolveScheduleProgram } from "../src/constants/programs.js";
-import { RENTAL_FAQ, RENTAL_SECTIONS } from "../src/constants/rental.js";
+import { PROGRAMS, SHARED_PROGRAM_DETAILS, resolveScheduleProgram } from "../src/constants/programs.js";
+import { ATTENDANT_OPTION, INCLUDED_ITEMS, RENTAL_FAQ, RENTAL_SECTIONS } from "../src/constants/rental.js";
 import { cubicBezier, planQuestionTop, restingTop } from "../src/views/rental/faqFlow.js";
 
 test("program prices are the ones shown to visitors", () => {
@@ -25,6 +25,14 @@ test("rental content is complete", () => {
   assert.equal(RENTAL_FAQ.length, 10);
   assert.ok(RENTAL_FAQ.every((item) => item.question && item.answer));
   assert.equal(new Set(RENTAL_SECTIONS.map((section) => section.href)).size, RENTAL_SECTIONS.length);
+});
+
+test("an attendant is offered as an extra, never as something every program includes", () => {
+  const included = JSON.stringify([PROGRAMS, SHARED_PROGRAM_DETAILS, INCLUDED_ITEMS]);
+  assert.doesNotMatch(included, /상주|지킴이/);
+  assert.doesNotMatch(JSON.stringify(RENTAL_FAQ), /상주/);
+  assert.ok(ATTENDANT_OPTION.fee);
+  assert.match(RENTAL_FAQ.find((item) => item.question.includes("추가 비용")).answer, /지킴이/);
 });
 
 test("the easing curve starts, ends and only moves forward", () => {

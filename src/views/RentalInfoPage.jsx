@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
 import { PROGRAMS, SHARED_PROGRAM_DETAILS } from "../constants/programs";
 import {
   ARTIST_TASKS,
+  ATTENDANT_OPTION,
   INCLUDED_ITEMS,
   RENTAL_EMAIL,
   RENTAL_FAQ,
@@ -90,7 +91,7 @@ export default function RentalInfoPage({ onBack, onContinue }) {
       <section className="rt-about rt-wrap" aria-labelledby="about-title">
         <h2 id="about-title" className="rv">NOT JUST A ROOM<span className="rt-dot">.</span></h2>
         <p>공간만 빌려주지 않습니다.</p>
-        <p>전시 프로그램에는 인사동 한가운데의 공간과 함께 운영, 홍보, 기록이 들어 있습니다. 어디까지 맡길지는 문의서에서 고르면 됩니다.</p>
+        <p>전시 프로그램에는 인사동 한가운데의 공간과 함께 전시를 위한 글과 음악, 홍보가 들어 있습니다. 어디까지 맡길지는 문의서에서 고르면 됩니다.</p>
         <a className="rt-btn" href="#support">함께하는 일 보기</a>
       </section>
 
@@ -103,8 +104,8 @@ export default function RentalInfoPage({ onBack, onContinue }) {
               <figcaption>인사동길</figcaption>
             </figure>
             <div>
-              <h3 className="rt-included__title">디렉터가<br />전시장에 있습니다.</h3>
-              <p className="rt-included__lead">전시 기간 동안 관람객 응대, 작품 보호와 구매 문의를 전문 디렉터가 직접 맡습니다.</p>
+              <h3 className="rt-included__title">전시를 여는 일,<br />함께 준비합니다.</h3>
+              <p className="rt-included__lead">작품 세계를 전하는 글과 전시 음악, 조명과 장비, 홍보와 오프닝까지 모든 전시 프로그램에 담습니다.</p>
               <dl className="rt-size">
                 {ROOM_SIZE.map((item) => (
                   <div key={item.label}>
@@ -121,6 +122,14 @@ export default function RentalInfoPage({ onBack, onContinue }) {
                   </li>
                 ))}
               </ul>
+              <div className="rt-addon">
+                <b>{ATTENDANT_OPTION.label}</b>
+                <div>
+                  <h4>{ATTENDANT_OPTION.title}</h4>
+                  <p>{ATTENDANT_OPTION.body}</p>
+                  <p className="rt-addon__fee">{ATTENDANT_OPTION.fee}</p>
+                </div>
+              </div>
               <div className="rt-tasks">
                 <h4>작가님이 준비하실 일</h4>
                 <ul>{ARTIST_TASKS.map((task) => <li key={task}>{task}</li>)}</ul>
@@ -132,7 +141,7 @@ export default function RentalInfoPage({ onBack, onContinue }) {
 
       <section id="programs" className="rt-section rt-wrap" aria-labelledby="programs-title">
         <SectionHead id="programs-title" title="FOUR PROGRAMS">
-          어디까지 함께할지에 따라 네 가지로 나눴습니다. 금액은 기본 운영 범위 기준이며, 전시 기간과 세부 조건은 문의 후 안내드립니다.
+          어디까지 함께할지에 따라 네 가지로 나눴습니다. 금액은 기본 구성 기준이며, 전시 기간과 세부 조건은 문의 후 안내드립니다.
         </SectionHead>
         <div className="rt-programs">
           {PROGRAMS.map((program, index) => {
@@ -159,6 +168,8 @@ export default function RentalInfoPage({ onBack, onContinue }) {
         <p className="rt-shared rv">
           <b>네 프로그램 모두 포함</b>
           {SHARED_PROGRAM_DETAILS.map((detail) => <span key={detail}>{detail}</span>)}
+          <b>{ATTENDANT_OPTION.label}</b>
+          <span>{ATTENDANT_OPTION.title} ({ATTENDANT_OPTION.fee})</span>
         </p>
         <div className="rt-band rv">
           <div>
