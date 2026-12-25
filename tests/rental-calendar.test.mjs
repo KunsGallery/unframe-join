@@ -94,15 +94,15 @@ test("수요일 설치·철수와 하루 대관이 겹치며 인접한 두 주�
   assert.equal(occupationOverlaps(wk, occupation({ start: "2026-12-31", end: "2027-01-06" }, "week")), false);
 });
 
-test("4일 대관은 수요일 오후 2시부터 월요일 낮 12시까지 쓰고, 수요일과 월요일 하루 대관을 닫고 화요일은 비워 둔다", () => {
+test("4일 대관은 수요일 오후 2시부터 일요일 오후 8시까지 쓰고, 수요일 하루 대관만 닫고 월·화요일은 비워 둔다", () => {
   const four = occupation({ start: "2027-01-14", end: "2027-01-17" }, "four_day");
   assert.equal(four.start - parseCivilDate("2027-01-13"), 14 * 3600000);
-  assert.equal(four.end - parseCivilDate("2027-01-18"), 12 * 3600000);
+  assert.equal(four.end - parseCivilDate("2027-01-17"), 20 * 3600000);
   const now = new Date("2027-01-02T00:00Z");
   const saved = (start, end, format) => ({ id: "rental_" + start, data: { startDate: start, endDate: end, format, status: "confirmed" } });
   const { formats } = publicAvailability([saved("2027-01-14", "2027-01-17", "four_day")], now);
   const closed = (mode) => formats[mode].slots.filter((s) => !s.available).map((s) => s.start);
-  assert.deepEqual(closed("day"), ["2027-01-13", "2027-01-18"]);
+  assert.deepEqual(closed("day"), ["2027-01-13"]);
   assert.deepEqual(closed("week"), ["2027-01-14"], "앞뒤 주 7일 전시는 수요일을 나눠 쓴다");
   assert.deepEqual(closed("four_day"), ["2027-01-14"]);
   const week = (start, end) => occupation({ start, end }, "week");
@@ -111,21 +111,21 @@ test("4일 대관은 수요일 오후 2시부터 월요일 낮 12시까지 쓰�
   assert.equal(occupationOverlaps(four, week("2027-01-14", "2027-01-20")), true);
 });
 
-test("하루 대관을 먼저 확정하면 그날 설치하거나 철수하는 대관을 닫는다", () => {
+test("하루 대관을 먼저 확정하면 그날 자리를 쓰는 대관만 닫는다", () => {
   const now = new Date("2027-01-02T00:00Z");
   const closed = (date) => {
     const { formats } = publicAvailability([{ id: "rental_day", data: { startDate: date, endDate: date, format: "day", status: "confirmed" } }], now);
     return ["week", "four_day"].map((mode) => formats[mode].slots.filter((s) => !s.available).map((s) => s.start));
   };
   assert.deepEqual(closed("2027-01-13"), [["2027-01-07", "2027-01-14"], ["2027-01-14"]]);
-  assert.deepEqual(closed("2027-01-18"), [["2027-01-14"], ["2027-01-14"]]);
+  assert.deepEqual(closed("2027-01-18"), [["2027-01-14"], []]);
   assert.deepEqual(closed("2027-01-19"), [["2027-01-14"], []]);
 });
 
 test("설치·이용·철수 날짜를 유형에 맞게 적고, 설치일이 따로 없는 유형에는 적지 않는다", () => {
   const text = (...args) => scheduleText(...args)?.replaceAll("\u00a0", " ") ?? null;
   assert.equal(text("week", "2026-12-31", "2027-01-06"), "설치 2026-12-30 오후 2시부터 · 전시 2026-12-31 ~ 2027-01-05 · 철수 2027-01-06 낮 12시까지");
-  assert.equal(text("four_day", "2026-12-31", "2027-01-03"), "설치 2026-12-30 오후 2시부터 · 이용 2026-12-31 ~ 2027-01-03 · 철수 2027-01-04 낮 12시까지");
+  assert.equal(text("four_day", "2026-12-31", "2027-01-03"), "설치 2026-12-30 오후 2시부터 · 이용 2026-12-31 ~ 2027-01-03 오후 5시 · 철수 2027-01-03 오후 8시까지");
   assert.equal(text("day", "2026-12-28", "2026-12-28"), null);
   assert.equal(text("flexible", "2026-12-28", "2026-12-28"), null);
   assert.equal(text(undefined, null, null), null);
@@ -135,7 +135,7 @@ test("한 공간의 겹치는 유형을 닫고 마감한 날짜의 카운트는 
   const now = new Date("2027-01-04T02:00Z");
   const records = [
     { id: "private_hold", data: { startDate: "2027-01-07", endDate: "2027-01-13", format: "week", status: "payment_pending", blockTitle: "PRIVATE" } },
-    { id: "2027-01-19", data: { endDate: "2027-01-19", status: "planned", manualEntry: true } },
+    { id: "2027-01-18", data: { endDate: "2027-01-18", status: "planned", manualEntry: true } },
   ];
   const submission = (durationMode, date, endDate) => ({ trackType: "rental", durationMode, date, endDate, status: "review" });
   const data = publicAvailability(records, now, [
@@ -146,12 +146,12 @@ test("한 공간의 겹치는 유형을 닫고 마감한 날짜의 카운트는 
     submission("four_day", "2027-01-21", "2027-01-24"),
   ]);
   const get = (mode, start) => data.formats[mode].slots.find(s => s.start === start);
-  for (const [mode, date] of [["week","2027-01-07"],["four_day","2027-01-07"],["day","2027-01-06"],["day","2027-01-13"],["day","2027-01-19"]]) {
+  for (const [mode, date] of [["week","2027-01-07"],["four_day","2027-01-07"],["day","2027-01-06"],["day","2027-01-13"],["day","2027-01-18"]]) {
     assert.equal(get(mode,date).available, false);
     assert.equal("submittedCount" in get(mode,date), false);
     assert.equal("reviewCount" in get(mode,date), false);
   }
-  assert.equal(get("week","2027-01-14").available, false); // the manual 19th is inside this week
+  assert.equal(get("week","2027-01-14").available, false); // the manual 18th is inside this week
   assert.equal(get("four_day","2027-01-14").available, true);
   assert.equal(get("week","2027-01-21").submittedCount, 1);
   assert.equal(get("four_day","2027-01-21").submittedCount, 1);

@@ -43,7 +43,7 @@ export const calendarMonth = (month) => {
 };
 
 // Stored dates never include the set-up day. 7 days: Thursday to the Wednesday it is cleared.
-// 4 days: Thursday to Sunday, cleared the Monday after. Both are set up on the Wednesday before.
+// 4 days: Thursday to Sunday, cleared that Sunday evening. Both are set up on the Wednesday before.
 export const RENTAL_FORMATS = Object.freeze({
   week: Object.freeze({ label: "7일 전시", days: 7, startDays: [4], notice: "목~수 · 9개월 앞까지" }),
   four_day: Object.freeze({ label: "4일 대관", days: 4, startDays: [4], notice: "목~일 · 8주 앞까지" }),
@@ -72,18 +72,28 @@ export const validateFormatRequest = (format, start, end, now = new Date()) => {
   const today = seoulToday(now);
   return (format === "day" ? start >= today : start > today) && start <= formatHorizon(format, today);
 };
-export const SETUP_HOUR = 14;
-export const REMOVAL_HOUR = 12;
-export const setupSchedule = (format, start, end) =>
-  format === "week" ? { setup: civilAdd(start, -1), lastOpenDay: civilAdd(end, -1), removal: end } :
-    format === "four_day" ? { setup: civilAdd(start, -1), lastOpenDay: end, removal: civilAdd(end, 1) } : null;
+// Set-up, closing and removal times (24-hour clock). Everything that shows or reserves them reads this.
+export const RENTAL_HOURS = Object.freeze({
+  week: Object.freeze({ setup: 14, removal: 12 }),
+  four_day: Object.freeze({ setup: 14, lastClose: 17, removal: 20 }),
+});
+export const setupSchedule = (format, start, end) => Object.hasOwn(RENTAL_HOURS, format ?? "") ? {
+  ...RENTAL_HOURS[format],
+  setupDay: civilAdd(start, -1),
+  lastOpenDay: format === "week" ? civilAdd(end, -1) : end,
+  removalDay: end,
+} : null;
+const hourText = (hour) => hour === 12 ? "낮 12시" : "오후 " + (hour - 12) + "시";
 // Narrow screens break lines between the three parts, never inside one.
 const joinSchedule = (...parts) => parts.map((part) => part.replaceAll(" ", "\u00a0")).join(" · ");
+const { week: weekHours, four_day: fourDayHours } = RENTAL_HOURS;
 export const SCHEDULE_NOTES = Object.freeze({
-  week: joinSchedule("설치 수요일 오후 2시부터", "전시 목요일부터 화요일까지 6일", "철수 다음 수요일 낮 12시까지"),
-  four_day: joinSchedule("설치 수요일 오후 2시부터", "이용 목요일부터 일요일까지 4일", "철수 월요일 낮 12시까지"),
+  week: joinSchedule(`설치 수요일 ${hourText(weekHours.setup)}부터`, "전시 목요일부터 화요일까지 6일", `철수 다음 수요일 ${hourText(weekHours.removal)}까지`),
+  four_day: joinSchedule(`설치 수요일 ${hourText(fourDayHours.setup)}부터`, `이용 목요일부터 일요일 ${hourText(fourDayHours.lastClose)}까지`, `철수 일요일 ${hourText(fourDayHours.removal)}까지`),
 });
 export const scheduleText = (format, start, end) => {
   const plan = start && end ? setupSchedule(format, start, end) : null;
-  return plan && joinSchedule(`설치 ${plan.setup} 오후 2시부터`, `${format === "week" ? "전시" : "이용"} ${start} ~ ${plan.lastOpenDay}`, `철수 ${plan.removal} 낮 12시까지`);
+  if (!plan) return null;
+  const open = format === "week" ? `전시 ${start} ~ ${plan.lastOpenDay}` : `이용 ${start} ~ ${plan.lastOpenDay} ${hourText(plan.lastClose)}`;
+  return joinSchedule(`설치 ${plan.setupDay} ${hourText(plan.setup)}부터`, open, `철수 ${plan.removalDay} ${hourText(plan.removal)}까지`);
 };

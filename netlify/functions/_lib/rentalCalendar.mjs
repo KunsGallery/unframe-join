@@ -1,4 +1,4 @@
-import { civilAdd, civilDaysBetween, formatHorizon, formatMatchesDates, formatSlots, isStructuredRental, parseCivilDate, REMOVAL_HOUR, RENTAL_FORMATS, rentalHorizon, seoulToday, SETUP_HOUR, setupSchedule, validateFormatRequest } from "../../../src/lib/rentalDates.js";
+import { civilAdd, civilDaysBetween, formatHorizon, formatMatchesDates, formatSlots, isStructuredRental, parseCivilDate, RENTAL_FORMATS, rentalHorizon, seoulToday, setupSchedule, validateFormatRequest } from "../../../src/lib/rentalDates.js";
 import { resolveScheduleProgram } from "../../../src/constants/programs.js";
 import { applicationsPath, ROOT_PATH } from "./salonShared.mjs";
 
@@ -34,8 +34,8 @@ const HOUR_MS = 3_600_000;
 export const occupation = ({ start, end }, format = "flexible") => {
   const plan = setupSchedule(format, start, end);
   return plan ? {
-    start: parseCivilDate(plan.setup) + SETUP_HOUR * HOUR_MS,
-    end: parseCivilDate(plan.removal) + REMOVAL_HOUR * HOUR_MS,
+    start: parseCivilDate(plan.setupDay) + plan.setup * HOUR_MS,
+    end: parseCivilDate(plan.removalDay) + plan.removal * HOUR_MS,
   } : { start: parseCivilDate(start), end: parseCivilDate(civilAdd(end, 1)) };
 };
 export const occupationOverlaps = (a, b) => a.start < b.end && b.start < a.end;

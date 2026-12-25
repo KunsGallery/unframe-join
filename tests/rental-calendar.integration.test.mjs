@@ -90,9 +90,9 @@ test("정규 7일, 4일, 하루와 수동 일정이 동일한 잠금과 실제 �
   await assert.rejects(hold("laterFour", "four_day", "2027-03-18", "2027-03-22"), { statusCode: 400 });
   await hold("laterFour", "four_day", "2027-03-18", "2027-03-21");
   assert.equal((await app("laterFour").get()).get("rentalFormat"), "four_day");
-  await Promise.all(["fourSetup", "fourRemoval", "fourTuesday", "weekAfterFour"].map((id) => app(id).set({ trackType: "rental", status: "review" })));
+  await Promise.all(["fourSetup", "fourMonday", "fourTuesday", "weekAfterFour"].map((id) => app(id).set({ trackType: "rental", status: "review" })));
   await assert.rejects(hold("fourSetup", "day", "2027-03-17", "2027-03-17"), { statusCode: 409 });
-  await assert.rejects(hold("fourRemoval", "day", "2027-03-22", "2027-03-22"), { statusCode: 409 });
+  await hold("fourMonday", "day", "2027-03-22", "2027-03-22");
   await hold("fourTuesday", "day", "2027-03-23", "2027-03-23");
   await hold("weekAfterFour", "week", "2027-03-25", "2027-03-31");
 });
