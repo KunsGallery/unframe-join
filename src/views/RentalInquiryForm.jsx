@@ -6,6 +6,7 @@ import { isStructuredRental, RENTAL_FORMATS, rentalDisplay } from "../lib/rental
 import { fillContactFromProfile } from "../lib/profilePrefill";
 import { callSalonFunction } from "../lib/salonApi";
 import { ChapterPage, MarkFooter } from "./chapters/Chapters";
+import RentalPrivacyNotice from "./rental/RentalPrivacyNotice";
 
 const PURPOSES = ["전시", "팝업·쇼룸", "촬영", "토크·워크숍", "기타"];
 const INITIAL = { title: "", organization: "", name: "", phone: "", email: "", purpose: PURPOSES[0], date: "", endDate: "", durationMode: "flexible", hours: "", attendees: "", plan: "", equipment: "", budget: "", attendant: false, privacyAgreed: false };
@@ -61,7 +62,8 @@ export default function RentalInquiryForm({ initial, user, initialProfileData, h
       <label className="flex items-start gap-3 rounded-lg border border-zinc-300 bg-white p-3 text-sm leading-6 sm:col-span-2"><input type="checkbox" checked={form.attendant} onChange={e=>update("attendant",e.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-[#004AAD]"/><span><b>{ATTENDANT_OPTION.title} 추가</b> ({ATTENDANT_OPTION.fee})<span className="block text-zinc-600">필요한 날짜나 시간이 정해졌다면 아래 공간 활용 계획에 적어 주세요.</span></span></label>
       <label className="grid gap-2 text-sm font-bold sm:col-span-2">공간 활용 계획<textarea required rows={5} className="w-full rounded-lg border border-zinc-300 p-3 text-sm outline-none focus:border-[#004AAD] focus:ring-2 focus:ring-[#004AAD]/15" value={form.plan} onChange={e=>update("plan",e.target.value)} placeholder="행사 내용과 공간을 어떻게 사용할지 적어 주세요."/></label>
       <label className="grid gap-2 text-sm font-bold sm:col-span-2">반입 장비 / 설치 요청<textarea rows={3} className="w-full rounded-lg border border-zinc-300 p-3 text-sm outline-none focus:border-[#004AAD] focus:ring-2 focus:ring-[#004AAD]/15" value={form.equipment} onChange={e=>update("equipment",e.target.value)} placeholder="없으면 비워 두세요."/></label>
-      <label className="flex items-start gap-3 text-sm font-medium leading-6 text-zinc-700 sm:col-span-2"><input type="checkbox" checked={form.privacyAgreed} onChange={e=>update("privacyAgreed",e.target.checked)} className="mt-1 h-4 w-4 accent-[#004AAD]"/>문의 검토와 회신을 위한 개인정보 수집 및 이용에 동의합니다.</label>
+      <div className="min-w-0 sm:col-span-2"><RentalPrivacyNotice /></div>
+      <label className="flex items-start gap-3 text-sm font-medium leading-6 text-zinc-700 sm:col-span-2"><input type="checkbox" checked={form.privacyAgreed} onChange={e=>update("privacyAgreed",e.target.checked)} className="mt-1 h-4 w-4 accent-[#004AAD]"/>(필수) 위 안내를 읽었고, 개인정보 수집·이용에 동의합니다.</label>
       {error && <p role="alert" className="sm:col-span-2 text-sm font-bold text-red-700">{error}</p>}
       <div className="sm:col-span-2"><button disabled={status === "saving"} className="inline-flex min-h-12 items-center gap-2 whitespace-nowrap rounded-full bg-[#004AAD] px-6 text-sm font-bold text-white disabled:opacity-50"><Send size={16}/>{status === "saving" ? "문의 접수 중..." : "대관 문의 보내기"}<ArrowRight size={16}/></button></div>
     </fieldset></form>

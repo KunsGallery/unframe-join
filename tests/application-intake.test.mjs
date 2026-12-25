@@ -255,6 +255,8 @@ test("대관: 허용 필드만 저장하고 문의 유형을 서버가 정한다
   assert.equal(saved.inquiryType, "space-rental");
   assert.equal(saved.realName, "담당");
   assert.equal(saved.applicantEmail, "a@example.com");
+  assert.match(saved.privacyNoticeVersion, /^\d{4}-\d{2}-\d{2}$/);
+  assert.ok(saved.agreedAt instanceof Date);
   assert.equal("junk" in saved, false);
   assert.equal("openCallAdminMemo" in saved, false);
 });
