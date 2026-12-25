@@ -1,18 +1,21 @@
 import React, { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Send } from "lucide-react";
+import { PROGRAMS } from "../constants/programs";
 import { ATTENDANT_OPTION } from "../constants/rental";
+import { isStructuredRental, RENTAL_FORMATS, rentalDisplay } from "../lib/rentalDates";
 import { fillContactFromProfile } from "../lib/profilePrefill";
 import { callSalonFunction } from "../lib/salonApi";
 import { ChapterPage, MarkFooter } from "./chapters/Chapters";
 
 const PURPOSES = ["전시", "팝업·쇼룸", "촬영", "토크·워크숍", "기타"];
-const INITIAL = { title: "", organization: "", name: "", phone: "", email: "", purpose: PURPOSES[0], date: "", hours: "", attendees: "", plan: "", equipment: "", budget: "", attendant: false, privacyAgreed: false };
-const SUPPORT_SCOPES = ["공간 이용", "공간 이용 + 운영 지원 상담", "전시 기획·디렉팅 상담", "아직 미정"];
+const INITIAL = { title: "", organization: "", name: "", phone: "", email: "", purpose: PURPOSES[0], date: "", endDate: "", durationMode: "flexible", hours: "", attendees: "", plan: "", equipment: "", budget: "", attendant: false, privacyAgreed: false };
+const SUPPORT_SCOPES = [...PROGRAMS.map((program) => `전시 프로그램: ${program.name}`), "공간 이용", "공간 이용 + 운영 지원 상담", "전시 기획·디렉팅 상담", "아직 미정"];
 const inputClass = "min-h-12 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm outline-none focus:border-[#004AAD] focus:ring-2 focus:ring-[#004AAD]/15";
 
 export default function RentalInquiryForm({ initial, user, initialProfileData, handleLogin, onBack, onViewInquiry }) {
   const [form, setForm] = useState(() => ({ ...INITIAL, supportScope: "공간 이용", ...initial }));
   const [status, setStatus] = useState("idle");
+  const structured = isStructuredRental(form.durationMode);
   const [error, setError] = useState("");
   const [inquiryId, setInquiryId] = useState("");
   useEffect(() => {
@@ -45,13 +48,13 @@ export default function RentalInquiryForm({ initial, user, initialProfileData, h
     {(!user || user.isAnonymous) && <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[#EEF4FF] px-4 py-3"><p className="text-sm font-semibold text-zinc-700">문의 내용을 마이페이지에서 확인하려면 로그인해 주세요.</p><button type="button" onClick={handleLogin} className="rounded-full bg-[#004AAD] px-4 py-2 text-sm font-bold text-white">로그인</button></div>}
     <form onSubmit={submit}><fieldset disabled={status === "saving" || !user || user.isAnonymous} className="grid min-w-0 gap-x-5 gap-y-5 py-7 sm:grid-cols-2 disabled:opacity-60">
       <label className="grid gap-2 text-sm font-bold">문의 제목<input required className={inputClass} value={form.title} onChange={e=>update("title",e.target.value)} placeholder="예: 11월 브랜드 팝업"/></label>
-      <label className="grid gap-2 text-sm font-bold">이용 목적<select className={inputClass} value={form.purpose} onChange={e=>update("purpose",e.target.value)}>{PURPOSES.map(x=><option key={x}>{x}</option>)}</select></label>
+      <label className="grid gap-2 text-sm font-bold">이용 목적<select className={inputClass} value={form.purpose} disabled={form.durationMode === "week"} onChange={e=>update("purpose",e.target.value)}>{PURPOSES.map(x=><option key={x}>{x}</option>)}</select></label>
       <label className="grid gap-2 text-sm font-bold">팀 / 브랜드명<input className={inputClass} value={form.organization} onChange={e=>update("organization",e.target.value)}/></label>
       <label className="grid gap-2 text-sm font-bold">담당자 이름<input required className={inputClass} value={form.name} onChange={e=>update("name",e.target.value)}/></label>
       <label className="grid gap-2 text-sm font-bold">연락처<input required type="tel" className={inputClass} value={form.phone} onChange={e=>update("phone",e.target.value)} placeholder="010-0000-0000"/></label>
       <label className="grid gap-2 text-sm font-bold">회신 이메일<input required type="email" className={inputClass} value={form.email || user?.email || ""} onChange={e=>update("email",e.target.value)}/></label>
-      <label className="grid gap-2 text-sm font-bold">희망 날짜<input type="date" className={inputClass} value={form.date} onChange={e=>update("date",e.target.value)}/><span className="text-xs font-normal text-zinc-500">미정이면 비워 두세요.</span></label>
-      <label className="grid gap-2 text-sm font-bold">이용 시간 / 기간<input className={inputClass} value={form.hours} onChange={e=>update("hours",e.target.value)} placeholder="예: 3일, 오전 10시–오후 6시"/></label>
+      <label className="grid gap-2 text-sm font-bold">희망 날짜{structured ? <span className={inputClass}>{rentalDisplay(form.date, form.endDate)} · {RENTAL_FORMATS[form.durationMode].label}</span> : <><input type="date" className={inputClass} value={form.date} onChange={e=>update("date",e.target.value)}/><span className="text-xs font-normal text-zinc-500">미정이면 비워 두세요.</span></>}</label>
+      <label className="grid gap-2 text-sm font-bold">이용 시간 / 기간<input className={inputClass} value={form.hours} readOnly={structured} onChange={e=>update("hours",e.target.value)} placeholder="예: 3일, 오전 10시–오후 6시"/></label>
       <label className="grid gap-2 text-sm font-bold">예상 인원<input inputMode="numeric" className={inputClass} value={form.attendees} onChange={e=>update("attendees",e.target.value)} placeholder="미정 가능"/></label>
       <label className="grid gap-2 text-sm font-bold">예산 범위<input className={inputClass} value={form.budget} onChange={e=>update("budget",e.target.value)} placeholder="미정 가능"/></label>
       <label className="grid gap-2 text-sm font-bold sm:col-span-2">필요한 지원 범위<select className={inputClass} value={form.supportScope || "공간 이용"} onChange={e=>update("supportScope",e.target.value)}>{[...new Set([form.supportScope, ...SUPPORT_SCOPES])].filter(Boolean).map(value => <option key={value}>{value}</option>)}</select></label>

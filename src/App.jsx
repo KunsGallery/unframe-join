@@ -204,7 +204,9 @@ const App = () => {
         try {
           await signInAnonymously(auth);
         } catch (e) {
+          // Reading the public rental page does not require guest sign-in.
           console.error(e);
+          setLoading(false);
         }
       } else {
         setUser(u);

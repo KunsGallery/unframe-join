@@ -14,6 +14,7 @@ import {
 } from "../constants/rental";
 import { ChapterPage } from "./chapters/Chapters";
 import { PHOTO_CREDITS, VENUE_ADDRESS } from "./chapters/data";
+import RentalAvailability from "./rental/RentalAvailability";
 import RentalFaq from "./rental/RentalFaq";
 import RoomGallery from "./rental/RoomGallery";
 import { useRoomPhotos } from "./rental/useRoomPhotos";
@@ -181,6 +182,8 @@ export default function RentalInfoPage({ onBack, onContinue }) {
           </button>
         </div>
       </section>
+
+      <RentalAvailability onContinue={toInquiry} />
 
       <section id="steps" className="rt-section rt-section--joined rt-wrap" aria-labelledby="steps-title">
         <SectionHead id="steps-title" title="FROM INQUIRY TO CLOSING">

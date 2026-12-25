@@ -1,0 +1,75 @@
+import React, { useState } from "react";
+import { callSalonFunction } from "../../lib/salonApi";
+import { civilAdd, isStructuredRental, parseCivilDate, RENTAL_FORMATS, rentalDisplay, seoulToday } from "../../lib/rentalDates";
+
+const fieldClass = "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm";
+const actionClass = "rounded-lg bg-[#004aad] px-3 py-2 text-sm font-bold text-white disabled:opacity-50";
+export default function RentalCalendarControls({ app }) {
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [paymentVerified, setPaymentVerified] = useState(false);
+  const [paymentReference, setPaymentReference] = useState("");
+  const [releaseVerified, setReleaseVerified] = useState(false);
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [format, setFormat] = useState(() => isStructuredRental(app.durationMode) ? app.durationMode : "flexible");
+  const hasBlock = Boolean(app.rentalStartDate && app.rentalEndDate);
+  const pending = app.status === "payment_pending";
+  const confirmed = app.status === "confirmed";
+  const apply = async (action, fields) => {
+    setBusy(true);
+    setError("");
+    try {
+      await callSalonFunction("manage-rental-calendar", {
+        applicationId: app.id, version: app.calendarVersion || 0, action, ...fields,
+      });
+      setPaymentVerified(false);
+      setPaymentReference("");
+      setReleaseVerified(false);
+    } catch (e) { setError(e.message || "예약 업데이트에 실패했습니다."); }
+    finally { setBusy(false); }
+  };
+
+  if (["rejected", "cancelled"].includes(app.status)) return null;
+  return (
+    <section className="space-y-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-sm" aria-label="대관 일정 관리">
+      <h5 className="font-bold">대관 일정 및 결제 확인</h5>
+      {confirmed && !hasBlock ? <p>이전 방식으로 확정된 문의입니다. 기존 운영 일정과 먼저 대조해 주세요.</p> : null}
+      {hasBlock ? <div>
+        <p className="font-semibold">{rentalDisplay(app.rentalStartDate, app.rentalEndDate)} · {confirmed ? "예약 확정" : "결제 대기"}</p>
+        {app.rentalFormat === "week" ? <p>설치 {civilAdd(app.rentalStartDate, -1)} 오후 2시부터 · 철수 {app.rentalEndDate} 낮 12시까지</p> : null}
+      </div> : null}
+      {!pending && !confirmed ? (
+        <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void apply("hold", { startDate, endDate, format }); }}>
+          <p>희망: {rentalDisplay(app.date, app.endDate) || app.date || "미정"}{app.hours ? " · " + app.hours : ""}. 운영팀이 합의한 날짜를 입력해 주세요.</p>
+          <label className="block">일정 유형<select className={fieldClass} value={format} onChange={(e) => setFormat(e.target.value)}>
+            {Object.entries(RENTAL_FORMATS).map(([id, plan]) => <option key={id} value={id}>{plan.label}</option>)}
+            <option value="flexible">개별 일정</option>
+          </select></label>
+          {format === "week" ? <p>7일 전시는 시작 전 수요일 오후 2시부터 마지막 수요일 낮 12시까지 공간을 확보합니다.</p> : <p>선택한 시작일부터 종료일까지 날짜 단위로 공간을 확보합니다.</p>}
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label>확정할 시작일<input type="date" className={fieldClass} required min={seoulToday()} value={startDate} onChange={(e) => setStartDate(e.target.value)} /></label>
+            <label>확정할 종료일<input type="date" className={fieldClass} required min={startDate || seoulToday()} value={endDate} onChange={(e) => setEndDate(e.target.value)} /></label>
+          </div>
+          <button className={actionClass} disabled={busy || parseCivilDate(startDate) === null || parseCivilDate(endDate) === null}>일정 확보 · 결제 대기로 전환</button>
+        </form>
+      ) : null}
+      {pending && hasBlock ? (
+        <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void apply("confirm", { paymentVerified, paymentReference }); }}>
+          <p>아임웹에서 주문별 결제를 요청한 뒤 실제 입금/결제와 계약을 확인해 주세요. 일정은 자동으로 해제되지 않습니다.</p>
+          <label className="block">아임웹 주문번호 또는 내부 확인 번호<input className={fieldClass} value={paymentReference} onChange={(e) => setPaymentReference(e.target.value)} required pattern="[A-Za-z0-9_\-]{2,120}" /></label>
+          <label className="flex items-start gap-2"><input type="checkbox" checked={paymentVerified} onChange={(e) => setPaymentVerified(e.target.checked)} />실제 결제와 계약을 확인했습니다.</label>
+          <button className={actionClass} disabled={busy || !paymentVerified || !paymentReference.trim()}>결제 확인 · 일정 확정</button>
+        </form>
+      ) : null}
+      {hasBlock && (pending || confirmed) ? (
+        <div className="space-y-2 border-t border-zinc-200 pt-3">
+          <label className="flex items-start gap-2"><input type="checkbox" checked={releaseVerified} onChange={(e) => setReleaseVerified(e.target.checked)} />결제 요청이 없거나 취소·환불이 완료되었습니다.</label>
+          <button type="button" disabled={busy || !releaseVerified} className="rounded-lg border border-zinc-300 bg-white px-3 py-2 font-semibold disabled:opacity-50"
+            onClick={() => { if (window.confirm("확보한 일정을 해제하고 문의 검토 상태로 돌릴까요?")) void apply("release", { releaseVerified }); }}>일정 해제</button>
+        </div>
+      ) : null}
+      {error ? <p className="font-semibold text-red-800" role="alert">{error}</p> : null}
+    </section>
+  );
+}
