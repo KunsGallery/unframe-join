@@ -12,7 +12,8 @@ const countsOf = (week) => ({
   submitted: Number.isSafeInteger(week?.submittedCount) && week.submittedCount > 0 ? week.submittedCount : 0,
   review: Number.isSafeInteger(week?.reviewCount) && week.reviewCount > 0 ? week.reviewCount : 0,
 });
-const countText = ({ submitted, review }) => "신청 " + submitted + "건, 심사중 " + review + "건";
+// Dates nobody has asked about yet show no numbers.
+const countText = ({ submitted, review }) => submitted > 0 ? "신청 " + submitted + "건, 심사중 " + review + "건" : "";
 
 function MonthCell({ date, month, today, lastDay, weeks, selection, onPick }) {
   const starts = weeks.get(date);
@@ -32,12 +33,12 @@ function MonthCell({ date, month, today, lastDay, weeks, selection, onPick }) {
     <td className={className} data-date={date} data-selected={chosen || undefined}>
       {starts ? (
         <button type="button" className="rental-month__day rental-month__start" disabled={!active}
-          aria-label={dateLabel(date) + (active ? ", 문의 가능, " + countText(count) : ", 일정 있음")}
+          aria-label={dateLabel(date) + (active ? [", 문의 가능", countText(count)].filter(Boolean).join(", ") : ", 일정 있음")}
           aria-pressed={active ? selection?.start === date : undefined}
           onClick={() => onPick(selection?.start === date ? "" : date)}>
           <b className="rental-month__number">{Number(date.slice(8))}</b>
           <span className={"rental-month__badge " + (active ? "is-open" : "is-unavailable")}>{active ? "가능" : "일정 있음"}</span>
-          {active ? <span className="rental-month__counts"><span data-long={count.submitted > 99 || undefined}>신청 {visibleCount(count.submitted)}</span><span data-long={count.review > 99 || undefined}>심사 {visibleCount(count.review)}</span></span> : null}
+          {active && count.submitted > 0 ? <span className="rental-month__counts"><span data-long={count.submitted > 99 || undefined}>신청 {visibleCount(count.submitted)}</span><span data-long={count.review > 99 || undefined}>심사 {visibleCount(count.review)}</span></span> : null}
         </button>
       ) : (
         <div className="rental-month__day" aria-label={cellLabel}>
@@ -118,10 +119,10 @@ export default function RentalAvailability({ onContinue }) {
                   weeks={weeks} selection={selection} onPick={setStartDate} />
               )}</tr>)}</tbody>
             </table>
-            <p className="rental-month__legend">신청: 선택 유형·기간에 접수된 건수 · 심사: 그중 검토 중인 건수. 문의 가능한 날짜에만 표시합니다.</p>
+            <p className="rental-month__legend">이미 문의가 들어온 날짜에는 신청 건수와 그중 심사 중인 건수를 함께 표시합니다.</p>
             <div className="rental-month__selection" aria-live="polite">
               <div>
-                {selection ? <><strong>{rentalDisplay(selection.start, selection.end)}</strong><p>{plan.label} · {countText(countsOf(selection))}</p>
+                {selection ? <><strong>{rentalDisplay(selection.start, selection.end)}</strong><p>{[plan.label, countText(countsOf(selection))].filter(Boolean).join(" · ")}</p>
                 {format === "week" ? <p>설치 {civilAdd(selection.start, -1)} 오후 2시 · 철수 {selection.end} 낮 12시</p> : null}</> :
                   <p>문의할 수 있는 날짜를 선택해 주세요.</p>}
                 {selectedOutsideMonth ? <p>선택 기간은 달을 넘겨도 유지됩니다.</p> : null}

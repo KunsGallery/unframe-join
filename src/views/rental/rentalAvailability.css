@@ -1,5 +1,4 @@
 /* The open-dates calendar on the dark rental page. Uses the .rt tokens from rental.css. */
-.rental-month { max-width: 860px; }
 .rental-month button { font-family: inherit; cursor: pointer; }
 .rental-month button:disabled { cursor: default; }
 
@@ -32,6 +31,7 @@
 .rental-month__start { border: 1px solid transparent; background: transparent; }
 .rental-month__start:not(:disabled) { border-color: var(--rt-sky); background: #0b1a33; color: #fff; transition: background-color 250ms; }
 .rental-month__start:not(:disabled):hover { background: var(--rt-blue); }
+.rental-month__start:not(:disabled) .rental-month__number { color: inherit; }
 .rental-month__cell.is-selected .rental-month__start { border-color: #fff; background: var(--rt-blue); }
 .rental-month__start:focus-visible { position: relative; z-index: 1; }
 .rental-month__badge { font-size: clamp(10.5px, 1.4vw, 13px); font-weight: 500; white-space: nowrap; }
