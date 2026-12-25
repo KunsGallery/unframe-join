@@ -13,6 +13,7 @@ export default function RentalPrivacyNotice() {
             <dd className="min-w-0 break-keep">
               <p className={item.strong ? "font-bold" : ""}>{item.body}</p>
               {item.extra ? <p className="text-zinc-600">{item.extra}</p> : null}
+              {item.more ? <p className="text-zinc-600">{item.more}</p> : null}
             </dd>
           </div>
         ))}
