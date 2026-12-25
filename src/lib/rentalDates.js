@@ -85,7 +85,7 @@ export const setupSchedule = (format, start, end) => Object.hasOwn(RENTAL_HOURS,
 } : null;
 const hourText = (hour) => hour === 12 ? "낮 12시" : "오후 " + (hour - 12) + "시";
 // Narrow screens break lines between the three parts, never inside one.
-const joinSchedule = (...parts) => parts.map((part) => part.replaceAll(" ", "\u00a0")).join(" · ");
+const joinSchedule = (...parts) => parts.map((part) => part.replaceAll(" ", "\u00a0").replaceAll("-", "-\u2060")).join(" · ");
 const { week: weekHours, four_day: fourDayHours } = RENTAL_HOURS;
 export const SCHEDULE_NOTES = Object.freeze({
   week: joinSchedule(`설치 수요일 ${hourText(weekHours.setup)}부터`, "전시 목요일부터 화요일까지 6일", `철수 다음 수요일 ${hourText(weekHours.removal)}까지`),

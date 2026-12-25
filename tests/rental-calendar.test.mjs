@@ -123,7 +123,7 @@ test("하루 대관을 먼저 확정하면 그날 자리를 쓰는 대관만 닫
 });
 
 test("설치·이용·철수 날짜를 유형에 맞게 적고, 설치일이 따로 없는 유형에는 적지 않는다", () => {
-  const text = (...args) => scheduleText(...args)?.replaceAll("\u00a0", " ") ?? null;
+  const text = (...args) => scheduleText(...args)?.replaceAll("\u00a0", " ").replaceAll("\u2060", "") ?? null;
   assert.equal(text("week", "2026-12-31", "2027-01-06"), "설치 2026-12-30 오후 2시부터 · 전시 2026-12-31 ~ 2027-01-05 · 철수 2027-01-06 낮 12시까지");
   assert.equal(text("four_day", "2026-12-31", "2027-01-03"), "설치 2026-12-30 오후 2시부터 · 이용 2026-12-31 ~ 2027-01-03 오후 5시 · 철수 2027-01-03 오후 8시까지");
   assert.equal(text("day", "2026-12-28", "2026-12-28"), null);
