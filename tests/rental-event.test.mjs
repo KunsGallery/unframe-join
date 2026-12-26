@@ -67,6 +67,7 @@ test("학위청구전 특별가인 FOR-CONTEXT는 언제, 어떤 기간으로 �
     }
   }
   assert.match(eventFaq("2027-01-10")[0].answer, /FOR-CONTEXT/);
+  assert.ok(eventFaq("2027-01-10")[0].answer.endsWith(RENTAL_EVENT.without));
 });
 
 test("프로그램 카드에서 온 문의와 달력에서 온 문의가 같은 할인을 받는다", () => {
@@ -82,4 +83,5 @@ test("다른 공간의 가격과 행사 설정으로도 쓸 수 있고, 저장�
   assert.equal(eventOutcome(record, "2028-04-01"), "full_price");
   assert.equal(eventSummary(record, "2028-03-02"), "첫 달 30% 할인 · 두 주 100만원 → 70만원");
   assert.match(eventFaq("2028-02-01", other)[0].answer, / 3월에 시작하는 일정/);
+  assert.doesNotMatch(eventFaq("2028-02-01", { ...other, without: undefined })[0].answer, /undefined/);
 });

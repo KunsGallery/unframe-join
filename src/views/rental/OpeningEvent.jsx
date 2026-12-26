@@ -47,7 +47,7 @@ export default function OpeningEvent({ today }) {
       </ol>
       <div className="rt-event__foot">
         <p>
-          금액은 {EXAMPLE.name} 프로그램의 예입니다. 할인은 {monthDay(lastStart)}까지 시작하는 일정에 하나만 적용하고, 신청일은 한국 시간으로 셉니다. 공간만 이용하면 견적 금액에서 할인하며, {SPECIAL.map(({ name: program, specialPrice }) => `${specialPrice}인 ${program}`).join(", ")}와 지킴이 같은 추가 선택은 할인에 들어가지 않습니다.
+          금액은 {EXAMPLE.name} 프로그램의 예입니다. 할인은 {monthDay(lastStart)}까지 시작하는 일정에 하나만 적용하고, 신청일은 한국 시간으로 셉니다. 공간만 이용하면 견적 금액에서 할인하며, {SPECIAL.map(({ name: program, specialPrice }) => `${specialPrice}인 ${program}`).join(", ")}와 지킴이 같은 추가 선택은 할인에 들어가지 않습니다. {RENTAL_EVENT.without}
         </p>
         <a className="rt-btn" href="#availability">비어 있는 날짜 보기</a>
       </div>
@@ -99,7 +99,7 @@ export function InquiryDiscount({ record, start, scopeUndecided }) {
           <p className="font-bold text-[#004AAD]">{outcome === "applied" ? `${record.name} ${record.percent}% 할인이 적용됩니다.` : `시작일이 ${deadline} 안으로 정해지면 ${record.percent}% 할인을 받습니다.`}</p>
           {record.listPrice ? <p className="mt-1 text-base">{record.program} <PricePair price={record.listPrice} percent={record.percent} /></p>
             : <p>{scopeUndecided ? "지원 범위에서 전시 프로그램을 고르면 할인된 금액이 보입니다." : "견적 금액에서 할인해 안내드립니다."}</p>}
-          <p className="text-zinc-600">{outcome === "pending" ? "오늘 신청한 것으로 기록되어, 날짜를 나중에 정해도 같은 할인율이 남습니다. " : ""}지킴이 같은 추가 선택은 할인에 들어가지 않습니다. 최종 금액은 검토 후 계약할 때 확정합니다.</p>
+          <p className="text-zinc-600">{outcome === "pending" ? "오늘 신청한 것으로 기록되어, 날짜를 나중에 정해도 같은 할인율이 남습니다. " : ""}지킴이 같은 추가 선택은 할인에 들어가지 않습니다. {RENTAL_EVENT.without} 최종 금액은 검토 후 계약할 때 확정합니다.</p>
         </>
       )}
     </div>

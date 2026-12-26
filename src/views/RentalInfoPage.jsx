@@ -115,7 +115,7 @@ export default function RentalInfoPage({ onBack, onContinue }) {
             </figure>
             <div>
               <h3 className="rt-included__title">전시를 여는 일,<br />함께 준비합니다.</h3>
-              <p className="rt-included__lead">작품 세계를 전하는 글과 전시 음악, 조명과 장비, 홍보와 오프닝까지 모든 전시 프로그램에 담습니다.</p>
+              <p className="rt-included__lead">작품 세계를 전하는 글과 전시 음악, 조명과 장비, 홍보까지 모든 전시 프로그램에 담습니다.</p>
               <dl className="rt-size">
                 {ROOM_SIZE.map((item) => (
                   <div key={item.label}>
