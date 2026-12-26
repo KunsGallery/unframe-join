@@ -11,8 +11,9 @@ import {
 import { DEGREE_COURSES, discountTarget, programFromScope } from "../../src/constants/programs.js";
 import { RENTAL_PRIVACY_VERSION } from "../../src/constants/rentalPrivacy.js";
 import { isPrivateRef, keyFromPrivateRef, parseStoredKey } from "../../src/constants/storedFiles.js";
-import { adminDb, verifyUserRequest } from "./_lib/firebaseAdmin.mjs";
-import { notifyAdminOfInquiry, notifyApplicantOfInquiry } from "./_lib/inquiryNotifications.mjs";
+import { adminDb, readOptionalUser, verifyUserRequest } from "./_lib/firebaseAdmin.mjs";
+import { enforceGuestLimits, refuseFilledTrap } from "./_lib/guestInquiry.mjs";
+import { notifyAdminOfInquiry, notifyApplicantOfInquiry, sendGuestReceipt } from "./_lib/inquiryNotifications.mjs";
 import { enforceRateLimit } from "./_lib/rateLimit.mjs";
 import { isStructuredRental, openingNote, parseCivilDate, RENTAL_FORMATS, RENTAL_OPENS_ON, seoulToday, validateFormatRequest } from "../../src/lib/rentalDates.js";
 import { eventRecord } from "../../src/lib/rentalEvent.js";
@@ -172,7 +173,8 @@ const requirePrivacyAgreement = (body) => {
 const buildRental = (body, identity) => {
   requirePrivacyAgreement(body);
   const name = required(text(body.name, 100, "담당자 이름"), "담당자 이름");
-  const email = readEmail(body.email) || identity.email || "";
+  // A guest has no account to fall back on, so the reply address is the one they type.
+  const email = identity ? readEmail(body.email) || identity.email || "" : required(readEmail(body.email), "회신 이메일");
   const date = text(body.date, 40, "희망 날짜");
   const mode = body.durationMode ?? "flexible";
   const structured = isStructuredRental(mode);
@@ -251,18 +253,34 @@ const BUILDERS = {
 export async function handler(event) {
   if (event.httpMethod !== "POST") return json(405, { error: "Method not allowed" });
   try {
-    const identity = await verifyUserRequest(event);
     const body = parseBody(event);
+    // Only rental inquiries can be sent without signing in.
+    const identity = body.trackType === "rental" ? await readOptionalUser(event) : await verifyUserRequest(event);
     const build = Object.hasOwn(BUILDERS, body.trackType) ? BUILDERS[body.trackType] : null;
     if (!build) return json(400, { error: "지원하지 않는 신청 유형입니다." });
 
     const fields = await build(body, identity);
-    await enforceRateLimit({ scope: "submit-application", subject: identity.uid, limit: 5, windowMs: HOUR_MS });
-
+    const discount = fields.openingDiscount ? { openingDiscount: fields.openingDiscount } : {};
     const ref = adminDb.collection(applicationsPath).doc();
+
+    if (!identity) {
+      refuseFilledTrap(body);
+      await enforceGuestLimits(event, fields);
+      // No owner: under the Firestore rules only the gallery can read it, not even the browser that sent it.
+      const inquiry = { ...fields, guest: true };
+      await ref.set({ ...inquiry, status: "review", userId: null, submittedAt: new Date() });
+      const [, , receiptSent] = await Promise.all([
+        notifyAdminOfInquiry(ref, inquiry),
+        notifyApplicantOfInquiry(ref, inquiry),
+        sendGuestReceipt(ref, inquiry),
+      ]);
+      return json(201, { ok: true, guest: true, receiptSent, ...discount });
+    }
+
+    await enforceRateLimit({ scope: "submit-application", subject: identity.uid, limit: 5, windowMs: HOUR_MS });
     await ref.set({ ...fields, status: "review", userId: identity.uid, submittedAt: new Date() });
     await Promise.all([notifyAdminOfInquiry(ref, fields), notifyApplicantOfInquiry(ref, fields, identity.uid)]);
-    return json(201, { ok: true, applicationId: ref.id, ...(fields.openingDiscount ? { openingDiscount: fields.openingDiscount } : {}) });
+    return json(201, { ok: true, applicationId: ref.id, ...discount });
   } catch (error) {
     if (!error.statusCode) console.error("submit-application error");
     return json(error.statusCode || 500, {

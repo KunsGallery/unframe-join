@@ -9,6 +9,8 @@ export const RENTAL_SECTIONS = [
 
 export const RENTAL_EMAIL = "support@unframe.kr";
 export const RENTAL_PHONE = "0502-5553-6671";
+// 로그인하지 않고 보낸 문의를 갤러리에 알리는 말. 관리자 화면과 알림 메일에 같이 쓴다.
+export const GUEST_INQUIRY_LABEL = "로그인 없이 보냄 (본인 확인 안 됨, 전화나 메일로 답장)";
 
 export const ROOM_SIZE = [
   { value: "8 × 6.2", unit: "m", label: "직사각형 전시장" },

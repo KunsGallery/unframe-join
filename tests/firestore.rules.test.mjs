@@ -6,11 +6,15 @@ import {
   initializeTestEnvironment,
 } from "@firebase/rules-unit-testing";
 import {
+  collection,
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
+  query,
   setDoc,
   updateDoc,
+  where,
 } from "firebase/firestore";
 
 const PROJECT_ID = "unframe-join";
@@ -190,6 +194,21 @@ describe("applications — 기존 신청", () => {
     await assertSucceeds(getDoc(applicationRef(ownerDb(), "rental-owner")));
     await assertFails(getDoc(applicationRef(otherDb(), "rental-owner")));
     await assertSucceeds(getDoc(applicationRef(adminDb(), "rental-owner")));
+  });
+
+  test("로그인 없이 보낸 문의는 관리자만 읽고, 아무도 고칠 수 없다", async () => {
+    await testEnv.withSecurityRulesDisabled((context) =>
+      setDoc(applicationRef(context.firestore(), "guest-rental"), rentalApplication({ userId: null, guest: true, inquiryType: "space-rental", status: "additional_requested" }))
+    );
+    for (const db of [publicDb(), anonymousDb(), ownerDb(), otherDb()]) {
+      await assertFails(getDoc(applicationRef(db, "guest-rental")));
+      await assertFails(updateDoc(applicationRef(db, "guest-rental"), { status: "review" }));
+      await assertFails(updateDoc(applicationRef(db, "guest-rental"), { userId: "owner-user" }));
+      await assertFails(deleteDoc(applicationRef(db, "guest-rental")));
+      await assertFails(getDocs(query(collection(db, `${PUBLIC_DATA}/applications`), where("userId", "==", null))));
+      await assertFails(getDocs(query(collection(db, `${PUBLIC_DATA}/applications`), where("guest", "==", true))));
+    }
+    await assertSucceeds(getDoc(applicationRef(adminDb(), "guest-rental")));
   });
 
   test("additional_requested → review 허용", async () => {

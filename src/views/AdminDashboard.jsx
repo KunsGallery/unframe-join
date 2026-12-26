@@ -41,6 +41,7 @@ import DetailItem from "../components/ui/DetailItem";
 import { PROGRAMS } from "../constants/programs";
 import { civilAdd, civilDaysBetween, formatMatchesDates, parseCivilDate, RENTAL_FORMATS, rentalDisplay, scheduleText } from "../lib/rentalDates";
 import { callSalonFunction } from "../lib/salonApi";
+import { GUEST_INQUIRY_LABEL, RENTAL_EMAIL } from "../constants/rental";
 import { eventSummary } from "../lib/rentalEvent";
 import RentalCalendarControls from "./admin/RentalCalendarControls";
 import { sendApplicationStatusEmail } from "../lib/uploads";
@@ -713,7 +714,9 @@ const AdminDashboard = ({ applications, reservations, db, appId, user, isAdmin }
 
 const handleAction = async (appDoc, date, status, reason = "") => {
   try {
-    const applicationDetailUrl = buildApplicationDetailUrl(appDoc.id);
+    // A guest has no page to open: the mail goes without a button, and Kakao, whose template needs a link, gets the rental page.
+    const applicationDetailUrl = appDoc.guest ? "" : buildApplicationDetailUrl(appDoc.id);
+    const kakaoDetailUrl = appDoc.guest ? `${window.location.origin}/rental` : applicationDetailUrl;
     const appRef = doc(
       db,
       "artifacts",
@@ -816,7 +819,7 @@ const handleAction = async (appDoc, date, status, reason = "") => {
               selectedDate: appDoc.selectedDate || date || "",
               selectedProgram: appDoc.selectedProgram || null,
               applicationId: appDoc.id,
-              applicationDetailUrl,
+              applicationDetailUrl: kakaoDetailUrl,
             }),
           });
 
@@ -834,7 +837,10 @@ const handleAction = async (appDoc, date, status, reason = "") => {
       }
     } else if (status === "additional_requested") {
       const requestDraft = getRequestDraft(appDoc);
-      const requestMessage = (requestDraft.requestMessage || reason || "").trim();
+      const typedRequest = (requestDraft.requestMessage || reason || "").trim();
+      // Guests cannot upload on the site, so they are told where to send what we ask for.
+      const guestReply = `자료는 ${RENTAL_EMAIL}로 보내 주세요.`;
+      const requestMessage = appDoc.guest && typedRequest && !typedRequest.includes(RENTAL_EMAIL) ? `${typedRequest}\n\n${guestReply}` : typedRequest;
 
       const mailAlreadySent = !!appDoc.additionalRequestedMailSentAt;
       const kakaoAlreadySent = !!appDoc.additionalRequestedKakaoSentAt;
@@ -880,7 +886,7 @@ const handleAction = async (appDoc, date, status, reason = "") => {
               exhibitionTitle: appDoc.exhibitionTitle,
               requestMessage,
               applicationId: appDoc.id,
-              applicationDetailUrl,
+              applicationDetailUrl: kakaoDetailUrl,
             }),
           });
 
@@ -949,7 +955,7 @@ const handleAction = async (appDoc, date, status, reason = "") => {
                 exhibitionTitle: appDoc.exhibitionTitle,
                 selectedDate: appDoc.selectedDate || date || "",
                 applicationId: appDoc.id,
-                applicationDetailUrl,
+                applicationDetailUrl: kakaoDetailUrl,
               }),
             });
 
@@ -1855,6 +1861,7 @@ const handleAction = async (appDoc, date, status, reason = "") => {
                                   </div>
                                 ) : app.inquiryType === "space-rental" ? (
                                   <div className="grid gap-4 text-left">
+                                    {app.guest ? <DetailItem label="접수 방법" value={GUEST_INQUIRY_LABEL} /> : null}
                                     <DetailItem label="문의자" value={app.name || "-"} />
                                     <DetailItem label="팀 / 브랜드" value={app.organization || "-"} />
                                     <DetailItem label="연락처" value={app.phone || "-"} />

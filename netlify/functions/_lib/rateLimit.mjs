@@ -4,7 +4,7 @@ import { adminDb } from "./firebaseDatabase.mjs";
 const RATE_LIMITS_PATH = "artifacts/unframe-join/admin/data/rateLimits";
 
 // Fixed-window counter in Firestore, since function instances share no memory.
-// expiresAt lets a Firestore TTL policy clean up old counters.
+// expiresAt lets the daily job below delete counters that no longer count.
 export const enforceRateLimit = ({ scope, subject, limit, windowMs }) => {
   const id = crypto.createHash("sha256").update(`${scope}:${subject}`).digest("hex").slice(0, 40);
   const ref = adminDb.collection(RATE_LIMITS_PATH).doc(id);
@@ -24,4 +24,19 @@ export const enforceRateLimit = ({ scope, subject, limit, windowMs }) => {
       expiresAt: new Date(windowStart + windowMs),
     });
   });
+};
+
+const BATCH = 400;
+
+// A counter past its window starts again from zero anyway, so deleting it changes no limit.
+export const deleteExpiredCounters = async (db, now = new Date()) => {
+  let deleted = 0;
+  for (;;) {
+    const expired = await db.collection(RATE_LIMITS_PATH).where("expiresAt", "<", now).limit(BATCH).get();
+    if (expired.empty) return deleted;
+    const batch = db.batch();
+    expired.docs.forEach((doc) => batch.delete(doc.ref));
+    await batch.commit();
+    deleted += expired.size;
+  }
 };

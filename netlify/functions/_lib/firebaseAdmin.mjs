@@ -42,3 +42,11 @@ export const verifyUserRequest = async (event) => {
   }
   return decoded;
 };
+
+// null for someone who has not signed in, which includes the site's own anonymous sessions.
+// A sign-in that no longer works is still refused, so nobody loses their account's copy without being told.
+export const readOptionalUser = async (event) => {
+  if (!(event.headers?.authorization || event.headers?.Authorization)) return null;
+  const decoded = await decodeBearerToken(event, "로그인 정보가 필요합니다.");
+  return decoded.firebase?.sign_in_provider === "anonymous" ? null : decoded;
+};
