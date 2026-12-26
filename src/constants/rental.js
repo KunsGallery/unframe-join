@@ -13,7 +13,7 @@ export const RENTAL_PHONE = "0502-5553-6671";
 export const ROOM_SIZE = [
   { value: "8 × 6.2", unit: "m", label: "직사각형 전시장" },
   { value: "3.8", unit: "m", label: "층고" },
-  { value: "1", unit: "시간", label: "작가·귀빈 무료 주차" },
+  { value: "30", unit: "분", label: "누구나 무료 주차, 작가·귀빈은 1시간 30분" },
 ];
 
 export const INCLUDED_ITEMS = [
