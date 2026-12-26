@@ -304,6 +304,27 @@ test("대관: 여는 날 전 날짜는 개별 문의도 받지 않고, 날짜 �
   assert.equal((await post(submit, rentalBody({ durationMode: "week", date: "2027-02-04", endDate: "2027-02-10" }))).statusCode, 201);
 });
 
+test("대관: 오픈 기념 할인은 서버 시각과 시작일로 정하고, 브라우저가 보낸 값은 쓰지 않는다", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2027-01-31T14:59:59Z") });
+  const scope = { supportScope: "전시 프로그램: UN-FRAME", openingDiscount: { percent: 90, listPrice: 1 }, appliedOn: "2026-12-01" };
+  const send = async (overrides) => {
+    store[APPLICATIONS] = {};
+    const result = await post(submit, rentalBody({ ...scope, ...overrides }));
+    assert.equal(result.statusCode, 201);
+    assert.deepEqual(JSON.parse(result.body).openingDiscount, onlyApplication().openingDiscount);
+    return onlyApplication().openingDiscount;
+  };
+  const early = await send({ durationMode: "week", date: "2027-04-29", endDate: "2027-05-05" });
+  assert.deepEqual([early.percent, early.listPrice, early.appliedOn, early.lastStart], [20, 250, "2027-01-31", "2027-04-30"]);
+  assert.equal((await send({ date: "" })).percent, 20, "날짜 미정도 신청한 날의 비율을 남긴다");
+
+  t.mock.timers.setTime(Date.parse("2027-01-31T15:00:00Z"));
+  assert.equal((await send({ date: "2027-03-04" })).percent, 10);
+
+  t.mock.timers.setTime(Date.parse("2027-04-30T15:00:00Z"));
+  assert.equal(await send({ date: "2027-06-03" }), undefined);
+});
+
 test("대관·협업: 이메일을 비우면 로그인 이메일을 쓴다", async () => {
   await post(submit, rentalBody({ email: "" }));
   assert.equal(onlyApplication().applicantEmail, "owner@gmail.com");

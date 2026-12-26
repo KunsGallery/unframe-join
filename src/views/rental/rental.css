@@ -119,6 +119,10 @@
 .rt-hero h1 { margin-bottom: 18px; font-size: clamp(34px, 5.4vw, 66px); font-weight: 300; line-height: 1.12; letter-spacing: -0.02em; }
 .rt-hero__lead { max-width: 30em; margin-bottom: 32px; color: #e6e1d8; font-family: var(--rt-serif); font-size: clamp(17px, 1.6vw, 20px); }
 
+.rt-hero__event { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; width: fit-content; min-height: 44px; margin-top: 14px; padding: 8px 14px; border: 1px solid var(--rt-sky); background: rgba(11, 26, 51, 0.82); color: #dbe5ff; font-size: 15px; transition: background-color 250ms; }
+.rt-hero__event b { color: #fff; font-weight: 500; }
+.rt-hero__event:hover { background: var(--rt-blue); }
+
 .rt-plate { display: grid; grid-template-columns: auto minmax(0, 1fr); max-width: 720px; background: rgba(246, 244, 238, 0.96); color: #111; color-scheme: light; }
 .rt-plate__room {
   display: grid;
@@ -217,6 +221,30 @@
 .rt-program li { padding: 8px 0; border-top: 1px solid var(--rt-line); }
 .rt-program__price { margin-top: auto; margin-bottom: 18px; font-size: clamp(40px, 4.2vw, 56px); font-weight: 300; line-height: 1; letter-spacing: -0.04em; }
 .rt-program__price small { margin-left: 6px; color: #aaa69f; font-size: 0.3em; letter-spacing: 0; }
+.rt-program__offer { margin-top: auto; margin-bottom: 18px; }
+.rt-program__offer .rt-program__price { margin: 0; color: var(--rt-soft); font-size: 20px; line-height: 1.1; letter-spacing: 0; white-space: nowrap; }
+.rt-program__offer .rt-program__price b { color: #fff; font-size: clamp(30px, 2.7vw, 36px); font-weight: 300; letter-spacing: -0.03em; }
+.rt-program__offer p + p { margin-top: 8px; color: #aaa69f; font-size: 13px; line-height: 1.5; }
+.rt-program__price s, .rt-event__price s { text-decoration-thickness: 1px; }
+
+/* Opening event, above the programs while it runs */
+.rt-event { margin-bottom: 28px; border: 1px solid var(--rt-sky); background: #0b1a33; }
+.rt-event__head { padding: clamp(24px, 3.4vw, 42px) clamp(20px, 3vw, 38px) clamp(22px, 2.8vw, 34px); }
+.rt-event h3 { margin: 18px 0 12px; font-size: clamp(26px, 3.6vw, 44px); font-weight: 300; line-height: 1.2; letter-spacing: -0.02em; }
+.rt-event__head p { max-width: 40em; color: #d9e2f3; font-family: var(--rt-serif); font-size: clamp(16px, 1.5vw, 18px); line-height: 1.7; }
+.rt .rt-event__stages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 0; border-block: 1px solid var(--rt-line); list-style: none; }
+.rt-event__stages li { padding: 22px clamp(20px, 3vw, 38px) 24px; color: var(--rt-soft); font-size: 14px; line-height: 1.6; }
+.rt-event__stages li + li { border-left: 1px solid var(--rt-line); }
+.rt-event__stages li.is-now { background: var(--rt-blue); color: #e3ebff; }
+.rt-event__stages li.is-ended { opacity: 0.6; }
+.rt-event__stages h4 { color: #fff; font-size: 16px; font-weight: 500; }
+.rt-event__rate { margin: 12px 0 10px; color: #fff; font-size: clamp(36px, 4.4vw, 58px); font-weight: 300; line-height: 1; letter-spacing: -0.03em; }
+.rt-event__rate small { margin-left: 10px; font-size: 14px; font-weight: 500; letter-spacing: 0; }
+.rt-event__price { margin-top: 2px; font-size: 16px; }
+.rt-event__price b { color: #fff; font-weight: 500; }
+.rt-event__foot { display: flex; align-items: center; justify-content: space-between; gap: 20px 40px; padding: 22px clamp(20px, 3vw, 38px); }
+.rt-event__foot p { max-width: 54em; color: #b9c4d8; font-size: 13px; line-height: 1.7; }
+.rt-event__foot .rt-btn { flex: none; }
 .rt-shared { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 22px; color: #cfcac1; font-size: 14px; }
 .rt-shared b { color: #fff; font-weight: 500; }
 .rt-shared--extra { margin-top: 8px; }
@@ -287,6 +315,9 @@
 }
 @media (max-width: 600px) {
   .rt-programs { grid-template-columns: minmax(0, 1fr); }
+  .rt .rt-event__stages { grid-template-columns: minmax(0, 1fr); }
+  .rt-event__stages li + li { border-left: 0; border-top: 1px solid var(--rt-line); }
+  .rt-event__foot { flex-direction: column; align-items: stretch; }
   .rt-included__list li, .rt-addon { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .rt-size { grid-template-columns: minmax(0, 1fr); }
   .rt-size > div + div { padding-left: 0; border-left: 0; border-top: 1px solid var(--rt-line-ink); }

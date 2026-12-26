@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
-import { PROGRAMS, SHARED_PROGRAM_DETAILS } from "../constants/programs";
+import { programScope, PROGRAMS, SHARED_PROGRAM_DETAILS } from "../constants/programs";
 import {
   ARTIST_TASKS,
   ATTENDANT_OPTION,
@@ -13,8 +13,10 @@ import {
   ROOM_SIZE,
 } from "../constants/rental";
 import { openingNote, seoulToday } from "../lib/rentalDates";
+import { eventFaq, eventTier, RENTAL_EVENT, tierTerms } from "../lib/rentalEvent";
 import { ChapterPage } from "./chapters/Chapters";
 import { PHOTO_CREDITS, VENUE_ADDRESS } from "./chapters/data";
+import OpeningEvent, { PricePair } from "./rental/OpeningEvent";
 import RentalAvailability from "./rental/RentalAvailability";
 import RentalFaq from "./rental/RentalFaq";
 import RoomGallery from "./rental/RoomGallery";
@@ -38,7 +40,10 @@ export default function RentalInfoPage({ onBack, onContinue }) {
   const [title, setTitle] = useState("");
   const roomPhotos = useRoomPhotos();
   const trimmedTitle = title.trim();
-  const opening = openingNote(seoulToday());
+  const today = seoulToday();
+  const opening = openingNote(today);
+  const tier = eventTier(today);
+  const faq = useMemo(() => [...eventFaq(today), ...RENTAL_FAQ], [today]);
   const toInquiry = (overrides = {}) => onContinue({ title: trimmedTitle, ...overrides });
 
   return (
@@ -57,6 +62,7 @@ export default function RentalInfoPage({ onBack, onContinue }) {
           <p className="rt-hero__lead">
             UNFRAME의 공간을 전시, 팝업, 촬영, 토크에 빌려 드립니다.<br />일정과 비용은 문의 후 함께 정합니다.
             {opening ? <><br />{opening}</> : null}
+            {tier ? <a className="rt-hero__event" href="#opening"><b>{RENTAL_EVENT.name} {tier.percent}% 할인</b> {tierTerms(tier)} <ArrowRight size={16} /></a> : null}
           </p>
           <form
             className="rt-plate"
@@ -147,6 +153,7 @@ export default function RentalInfoPage({ onBack, onContinue }) {
         <SectionHead id="programs-title" title="FOUR PROGRAMS">
           어디까지 함께할지에 따라 네 가지로 나눴습니다. 금액은 기본 구성 기준이며, 전시 기간과 세부 조건은 문의 후 안내드립니다.
         </SectionHead>
+        <OpeningEvent today={today} />
         <div className="rt-programs">
           {PROGRAMS.map((program, index) => {
             const featured = program.id === FEATURED_PROGRAM_ID;
@@ -157,11 +164,16 @@ export default function RentalInfoPage({ onBack, onContinue }) {
                 <p className="rt-program__subtitle">{program.subtitle}</p>
                 <p className="rt-program__description">{program.description}</p>
                 <ul>{program.details.map((detail) => <li key={detail}>{detail}</li>)}</ul>
-                <p className="rt-program__price">{program.price}<small>만원</small></p>
+                {tier ? (
+                  <div className="rt-program__offer">
+                    <p className="rt-program__price"><PricePair price={program.price} percent={tier.percent} short /></p>
+                    <p>{tierTerms(tier)}</p>
+                  </div>
+                ) : <p className="rt-program__price">{program.price}<small>만원</small></p>}
                 <button
                   type="button"
                   className={`rt-btn ${featured ? "rt-btn--blue" : "rt-btn--ghost"}`}
-                  onClick={() => toInquiry({ purpose: "전시", supportScope: `전시 프로그램: ${program.name}` })}
+                  onClick={() => toInquiry({ purpose: "전시", supportScope: programScope(program) })}
                 >
                   이 프로그램으로 문의 <ArrowRight size={16} />
                 </button>
@@ -205,7 +217,7 @@ export default function RentalInfoPage({ onBack, onContinue }) {
       <section id="faq" className="rt-section rt-section--joined rt-wrap" aria-labelledby="faq-title">
         <div className="rt-faq-grid rv">
           <h2 id="faq-title">자주 묻는<br />질문<span className="rt-dot">.</span></h2>
-          <RentalFaq items={RENTAL_FAQ} />
+          <RentalFaq items={faq} />
         </div>
       </section>
 

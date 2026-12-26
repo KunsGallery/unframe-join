@@ -1,3 +1,5 @@
+import { isStructuredRental } from "../lib/rentalDates.js";
+
 // Every program includes these, so each program's own details list only what sets it apart.
 export const SHARED_PROGRAM_DETAILS = ["Curatorial Note", "Exhibition OST"];
 
@@ -60,6 +62,13 @@ export const PROGRAM_MAP = PROGRAMS.reduce((acc, program) => {
   acc[program.id] = program;
   return acc;
 }, {});
+
+// The inquiry form's support scope for a program, and the program it names.
+export const programScope = (program) => `전시 프로그램: ${program.name}`;
+export const programFromScope = (scope) => PROGRAMS.find((program) => programScope(program) === scope) ?? null;
+// Program prices are for exhibitions. 4-day and one-day rentals are priced by quote, so they have no listed price.
+export const listedOffer = ({ durationMode, supportScope }) =>
+  durationMode === "week" || !isStructuredRental(durationMode) ? programFromScope(supportScope) : null;
 
 // Schedules store a copy of their program, price included. Re-saving one keeps the agreed copy unless the program itself changes.
 export const resolveScheduleProgram = (savedProgram, selectedProgramId) => {

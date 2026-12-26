@@ -1,9 +1,17 @@
 import React, { useState } from "react";
 import { callSalonFunction } from "../../lib/salonApi";
 import { isStructuredRental, parseCivilDate, RENTAL_FORMATS, rentalDisplay, SCHEDULE_NOTES, scheduleText, seoulToday } from "../../lib/rentalDates";
+import { listedOffer } from "../../constants/programs";
+import { eventRecord, eventSummary } from "../../lib/rentalEvent";
 
 const fieldClass = "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm";
 const actionClass = "rounded-lg bg-[#004aad] px-3 py-2 text-sm font-bold text-white disabled:opacity-50";
+// Inquiries sent before the event was announced carry no record. They count from the day they were sent.
+const discountOf = (app) => {
+  if (app.openingDiscount || app.inquiryType !== "space-rental") return app.openingDiscount ?? null;
+  const sentAt = app.submittedAt?.toDate?.();
+  return sentAt ? eventRecord({ appliedOn: seoulToday(sentAt), offer: listedOffer(app) }) : null;
+};
 export default function RentalCalendarControls({ app }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -15,6 +23,7 @@ export default function RentalCalendarControls({ app }) {
   const [format, setFormat] = useState(() => isStructuredRental(app.durationMode) ? app.durationMode : "flexible");
   const hasBlock = Boolean(app.rentalStartDate && app.rentalEndDate);
   const schedule = scheduleText(app.rentalFormat, app.rentalStartDate, app.rentalEndDate);
+  const discount = discountOf(app);
   const pending = app.status === "payment_pending";
   const confirmed = app.status === "confirmed";
   const apply = async (action, fields) => {
@@ -40,6 +49,7 @@ export default function RentalCalendarControls({ app }) {
         <p className="font-semibold">{rentalDisplay(app.rentalStartDate, app.rentalEndDate)} · {confirmed ? "예약 확정" : "결제 대기"}</p>
         {schedule ? <p>{schedule}</p> : null}
       </div> : null}
+      {discount ? <p className="rounded-lg bg-[#004aad]/10 px-3 py-2 text-[#004aad]"><b>오픈 기념</b> {eventSummary(discount, app.rentalStartDate || startDate || app.date)}</p> : null}
       {!pending && !confirmed ? (
         <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void apply("hold", { startDate, endDate, format }); }}>
           <p>희망: {rentalDisplay(app.date, app.endDate) || app.date || "미정"}{app.hours ? " · " + app.hours : ""}. 운영팀이 합의한 날짜를 입력해 주세요.</p>
