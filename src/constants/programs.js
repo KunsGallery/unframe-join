@@ -1,3 +1,5 @@
+import { isStructuredRental } from "../lib/rentalDates.js";
+
 // Every program includes these, so each program's own details list only what sets it apart.
 export const SHARED_PROGRAM_DETAILS = ["Curatorial Note", "Exhibition OST"];
 
@@ -8,6 +10,10 @@ export const PROGRAMS = [
     price: 130,
     badge: "Graduate / Emerging",
     subtitle: "학위청구전 연계 전시",
+    // Already a special price: never discounted, and only for the exhibitions it was set for.
+    specialPrice: "학위청구전 특별가",
+    eligibility: "석박사 학위청구전만 신청할 수 있습니다.",
+    insteadId: "on-stage",
     description:
       "석박사 청구전의 깊이 있는 결과물을 전문 갤러리 씬으로 확장합니다.",
     details: [
@@ -60,6 +66,18 @@ export const PROGRAM_MAP = PROGRAMS.reduce((acc, program) => {
   acc[program.id] = program;
   return acc;
 }, {});
+
+// The inquiry form's support scope for a program, and the program it names.
+export const programScope = (program) => `전시 프로그램: ${program.name}`;
+export const programFromScope = (scope) => PROGRAMS.find((program) => programScope(program) === scope) ?? null;
+// What a discount applies to. Program prices are for exhibitions; 4-day and one-day rentals are priced by quote,
+// so they have no listed offer. A special-price program is left out whatever the dates.
+export const discountTarget = ({ durationMode, supportScope }) => {
+  const program = programFromScope(supportScope);
+  if (program?.specialPrice) return { excluded: true };
+  return { offer: durationMode === "week" || !isStructuredRental(durationMode) ? program : null };
+};
+export const DEGREE_COURSES = ["석사 과정", "박사 과정", "석박사 통합 과정"];
 
 // Schedules store a copy of their program, price included. Re-saving one keeps the agreed copy unless the program itself changes.
 export const resolveScheduleProgram = (savedProgram, selectedProgramId) => {

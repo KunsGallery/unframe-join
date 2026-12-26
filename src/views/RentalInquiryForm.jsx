@@ -1,26 +1,33 @@
 import React, { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Send } from "lucide-react";
-import { PROGRAMS } from "../constants/programs";
+import { DEGREE_COURSES, discountTarget, programFromScope, programScope, PROGRAMS } from "../constants/programs";
 import { ATTENDANT_OPTION } from "../constants/rental";
 import { isStructuredRental, openingNote, RENTAL_FORMATS, RENTAL_OPENS_ON, rentalDisplay, scheduleText, seoulToday } from "../lib/rentalDates";
+import { eventRecord, eventSummary } from "../lib/rentalEvent";
 import { fillContactFromProfile } from "../lib/profilePrefill";
 import { callSalonFunction } from "../lib/salonApi";
 import { ChapterPage, MarkFooter } from "./chapters/Chapters";
+import { InquiryDiscount, SpecialProgramNotice } from "./rental/OpeningEvent";
 import RentalPrivacyNotice from "./rental/RentalPrivacyNotice";
 
 const PURPOSES = ["전시", "팝업·쇼룸", "촬영", "토크·워크숍", "기타"];
-const INITIAL = { title: "", organization: "", name: "", phone: "", email: "", purpose: PURPOSES[0], date: "", endDate: "", durationMode: "flexible", hours: "", attendees: "", plan: "", equipment: "", budget: "", attendant: false, privacyAgreed: false };
-const SUPPORT_SCOPES = [...PROGRAMS.map((program) => `전시 프로그램: ${program.name}`), "공간 이용", "공간 이용 + 운영 지원 상담", "전시 기획·디렉팅 상담", "아직 미정"];
+const INITIAL = { title: "", organization: "", name: "", phone: "", email: "", purpose: PURPOSES[0], date: "", endDate: "", durationMode: "flexible", hours: "", attendees: "", plan: "", equipment: "", budget: "", school: "", degreeCourse: "", attendant: false, privacyAgreed: false };
+const UNDECIDED_SCOPE = "아직 미정";
+const SUPPORT_SCOPES = [...PROGRAMS.map(programScope), "공간 이용", "공간 이용 + 운영 지원 상담", "전시 기획·디렉팅 상담", UNDECIDED_SCOPE];
 const inputClass = "min-h-12 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm outline-none focus:border-[#004AAD] focus:ring-2 focus:ring-[#004AAD]/15";
 
 export default function RentalInquiryForm({ initial, user, initialProfileData, handleLogin, onBack, onViewInquiry }) {
   const [form, setForm] = useState(() => ({ ...INITIAL, supportScope: "공간 이용", ...initial }));
   const [status, setStatus] = useState("idle");
   const structured = isStructuredRental(form.durationMode);
-  const opening = openingNote(seoulToday());
+  const today = seoulToday();
+  const opening = openingNote(today);
+  const discount = eventRecord({ appliedOn: today, ...discountTarget(form) });
   const schedule = structured ? scheduleText(form.durationMode, form.date, form.endDate) : null;
   const [error, setError] = useState("");
   const [inquiryId, setInquiryId] = useState("");
+  const special = programFromScope(form.supportScope)?.specialPrice ? programFromScope(form.supportScope) : null;
+  const [savedDiscount, setSavedDiscount] = useState(null);
   useEffect(() => {
     // The saved profile arrives after this form mounts, and typed values must survive it.
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -36,11 +43,12 @@ export default function RentalInquiryForm({ initial, user, initialProfileData, h
     try {
       const result = await callSalonFunction("submit-application", { ...form, trackType: "rental" });
       setInquiryId(result.applicationId);
+      setSavedDiscount(result.openingDiscount ?? null);
       setStatus("done");
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (e) { console.error(e); setError(e.message || "문의 내용을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요."); setStatus("idle"); }
   };
-  if (status === "done") return <section className="mx-auto max-w-3xl py-14"><Check size={28} className="text-emerald-700"/><h1 className="mt-5 text-3xl font-black">대관 문의가 접수되었습니다.</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-800">문의 내용을 검토한 뒤 입력하신 연락처로 안내드립니다. 일정과 비용은 별도 협의 후 확정되며, 지금은 예약 상태가 아닙니다.</p><div className="mt-7 flex flex-wrap gap-3"><button type="button" onClick={() => onViewInquiry?.(inquiryId)} className="rounded-lg bg-[#004AAD] px-5 py-3 text-sm font-bold text-white">내 문의 확인</button><button type="button" onClick={onBack} className="rounded-lg border border-zinc-300 px-5 py-3 text-sm font-bold">대관 안내로</button></div></section>;
+  if (status === "done") return <section className="mx-auto max-w-3xl py-14"><Check size={28} className="text-emerald-700"/><h1 className="mt-5 text-3xl font-black">대관 문의가 접수되었습니다.</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-800">문의 내용을 검토한 뒤 입력하신 연락처로 안내드립니다. 일정과 비용은 별도 협의 후 확정되며, 지금은 예약 상태가 아닙니다.</p>{savedDiscount ? <p className="mt-4 rounded-lg bg-[#EEF4FF] px-4 py-3 text-sm leading-6"><b>오픈 기념 할인</b> {eventSummary(savedDiscount, form.date)}</p> : null}<div className="mt-7 flex flex-wrap gap-3"><button type="button" onClick={() => onViewInquiry?.(inquiryId)} className="rounded-lg bg-[#004AAD] px-5 py-3 text-sm font-bold text-white">내 문의 확인</button><button type="button" onClick={onBack} className="rounded-lg border border-zinc-300 px-5 py-3 text-sm font-bold">대관 안내로</button></div></section>;
   return <ChapterPage>
     <header className="ch-field on-blue" style={{ paddingTop: 56, paddingBottom: 56 }}>
       <button type="button" onClick={onBack} className="ch-back"><ArrowLeft size={18}/> 대관 안내</button>
@@ -61,6 +69,12 @@ export default function RentalInquiryForm({ initial, user, initialProfileData, h
       <label className="grid gap-2 text-sm font-bold">예상 인원<input inputMode="numeric" className={inputClass} value={form.attendees} onChange={e=>update("attendees",e.target.value)} placeholder="미정 가능"/></label>
       <label className="grid gap-2 text-sm font-bold">예산 범위<input className={inputClass} value={form.budget} onChange={e=>update("budget",e.target.value)} placeholder="미정 가능"/></label>
       <label className="grid gap-2 text-sm font-bold sm:col-span-2">필요한 지원 범위<select className={inputClass} value={form.supportScope || "공간 이용"} onChange={e=>update("supportScope",e.target.value)}>{[...new Set([form.supportScope, ...SUPPORT_SCOPES])].filter(Boolean).map(value => <option key={value}>{value}</option>)}</select></label>
+      {special ? <>
+        <SpecialProgramNotice program={special} today={today} onSwitch={(program) => update("supportScope", programScope(program))} />
+        <label className="grid gap-2 text-sm font-bold">학교<input required className={inputClass} value={form.school} onChange={e=>update("school",e.target.value)} placeholder="예: OO대학교 대학원 회화과"/></label>
+        <label className="grid gap-2 text-sm font-bold">학위 과정<select required className={inputClass} value={form.degreeCourse} onChange={e=>update("degreeCourse",e.target.value)}><option value="">골라 주세요</option>{DEGREE_COURSES.map(x=><option key={x}>{x}</option>)}</select></label>
+      </> : null}
+      <InquiryDiscount record={discount} start={form.date} scopeUndecided={form.supportScope === UNDECIDED_SCOPE} />
       <label className="flex items-start gap-3 rounded-lg border border-zinc-300 bg-white p-3 text-sm leading-6 sm:col-span-2"><input type="checkbox" checked={form.attendant} onChange={e=>update("attendant",e.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-[#004AAD]"/><span><b>{ATTENDANT_OPTION.title} 추가</b> ({ATTENDANT_OPTION.fee})<span className="block text-zinc-600">필요한 날짜나 시간이 정해졌다면 아래 공간 활용 계획에 적어 주세요.</span></span></label>
       <label className="grid gap-2 text-sm font-bold sm:col-span-2">공간 활용 계획<textarea required rows={5} className="w-full rounded-lg border border-zinc-300 p-3 text-sm outline-none focus:border-[#004AAD] focus:ring-2 focus:ring-[#004AAD]/15" value={form.plan} onChange={e=>update("plan",e.target.value)} placeholder="행사 내용과 공간을 어떻게 사용할지 적어 주세요."/></label>
       <label className="grid gap-2 text-sm font-bold sm:col-span-2">반입 장비 / 설치 요청<textarea rows={3} className="w-full rounded-lg border border-zinc-300 p-3 text-sm outline-none focus:border-[#004AAD] focus:ring-2 focus:ring-[#004AAD]/15" value={form.equipment} onChange={e=>update("equipment",e.target.value)} placeholder="없으면 비워 두세요."/></label>

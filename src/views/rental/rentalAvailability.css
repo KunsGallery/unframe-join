@@ -11,6 +11,7 @@
 .rental-month__formats small { color: var(--rt-soft); font-size: 12px; line-height: 1.4; word-break: keep-all; }
 .rental-month__formats button[aria-pressed="true"] small { color: #dbe5ff; }
 
+.rental-month__schedule-note b { color: #fff; font-weight: 500; }
 .rental-month__schedule-note { margin-bottom: 18px; color: var(--rt-soft); font-size: 14px; line-height: 1.6; }
 .rental-month__nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
 .rental-month__nav h3 { font-size: clamp(20px, 2.4vw, 26px); font-weight: 300; letter-spacing: -0.01em; }
@@ -36,6 +37,7 @@
 .rental-month__start:focus-visible { position: relative; z-index: 1; }
 .rental-month__badge { font-size: clamp(10.5px, 1.4vw, 13px); font-weight: 500; white-space: nowrap; }
 .rental-month__badge.is-unavailable { color: var(--rt-muted); letter-spacing: -0.04em; }
+.rental-month__sale { color: #fff; font-size: clamp(10.5px, 1.4vw, 13px); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rental-month__counts { display: flex; flex-direction: column; gap: 1px; color: #cbdcff; font-size: clamp(10px, 1.3vw, 12px); font-variant-numeric: tabular-nums; }
 .rental-month__counts span { white-space: nowrap; }
 
@@ -43,6 +45,11 @@
 .rental-month__selection { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 20px; margin-top: 18px; padding: 20px clamp(16px, 2.6vw, 26px); border: 1px solid var(--rt-line); }
 .rental-month__selection strong { font-size: 18px; font-weight: 500; }
 .rental-month__selection p { color: var(--rt-soft); font-size: 14px; line-height: 1.6; }
+.rental-month__discount { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rt-line); }
+.rental-month__discount b { color: #fff; font-weight: 500; }
+.rental-month__discount ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 4px 24px; margin-top: 8px; color: var(--rt-soft); font-size: 14px; }
+.rental-month__discount small { margin-left: 8px; color: var(--rt-muted); font-size: 12px; }
+.rental-month__discount li { display: flex; justify-content: space-between; gap: 12px; }
 .rental-month__selection .rt-btn:disabled { border-color: #333; background: #222; color: var(--rt-muted); }
 .rental-month__error { color: var(--rt-soft); }
 .rental-month__link { min-height: 44px; margin-top: 10px; padding: 0; border: 0; background: transparent; color: #d8d4cc; font-size: 14px; text-decoration: underline; text-underline-offset: 4px; }

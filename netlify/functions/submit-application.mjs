@@ -8,12 +8,14 @@ import {
   getOpenCallDisplayStatus,
   normalizeOpenCallFormSettings,
 } from "../../src/constants/openCall.js";
+import { DEGREE_COURSES, discountTarget, programFromScope } from "../../src/constants/programs.js";
 import { RENTAL_PRIVACY_VERSION } from "../../src/constants/rentalPrivacy.js";
 import { isPrivateRef, keyFromPrivateRef, parseStoredKey } from "../../src/constants/storedFiles.js";
 import { adminDb, verifyUserRequest } from "./_lib/firebaseAdmin.mjs";
 import { notifyAdminOfInquiry, notifyApplicantOfInquiry } from "./_lib/inquiryNotifications.mjs";
 import { enforceRateLimit } from "./_lib/rateLimit.mjs";
 import { isStructuredRental, openingNote, parseCivilDate, RENTAL_FORMATS, RENTAL_OPENS_ON, seoulToday, validateFormatRequest } from "../../src/lib/rentalDates.js";
+import { eventRecord } from "../../src/lib/rentalEvent.js";
 import { ROOT_PATH, applicationsPath, json, parseBody } from "./_lib/salonShared.mjs";
 
 const openCallsPath = `${ROOT_PATH}/openCalls`;
@@ -180,6 +182,13 @@ const buildRental = (body, identity) => {
     throw fail(400, openingNote(seoulToday()) + " 희망 날짜를 다시 골라 주세요.");
   }
   if (structured && !validateFormatRequest(mode, date, endDate)) throw fail(400, "대관 기간을 달력에서 다시 선택해 주세요.");
+  const supportScope = text(body.supportScope, SHORT, "필요한 지원 범위") || "공간 이용";
+  // Worked out from this server's clock; whatever discount the browser showed or sent is ignored.
+  const openingDiscount = eventRecord({ appliedOn: seoulToday(), ...discountTarget({ durationMode: mode, supportScope }) });
+  const thesis = programFromScope(supportScope)?.specialPrice ? {
+    school: required(text(body.school, SHORT, "학교"), "학교"),
+    degreeCourse: required(DEGREE_COURSES.find((course) => course === body.degreeCourse), "학위 과정"),
+  } : {};
   return {
     trackType: "rental",
     inquiryType: "space-rental",
@@ -197,7 +206,9 @@ const buildRental = (body, identity) => {
     hours: structured ? RENTAL_FORMATS[mode].days + "일" : text(body.hours, SHORT, "이용 시간 / 기간"),
     attendees: text(body.attendees, 100, "예상 인원"),
     budget: text(body.budget, SHORT, "예산 범위"),
-    supportScope: text(body.supportScope, SHORT, "필요한 지원 범위") || "공간 이용",
+    supportScope,
+    ...thesis,
+    ...(openingDiscount ? { openingDiscount } : {}),
     attendant: body.attendant === true ? "추가 희망" : "",
     plan: required(text(body.plan, LONG, "공간 활용 계획"), "공간 활용 계획"),
     equipment: text(body.equipment, LONG, "반입 장비 / 설치 요청"),
@@ -251,7 +262,7 @@ export async function handler(event) {
     const ref = adminDb.collection(applicationsPath).doc();
     await ref.set({ ...fields, status: "review", userId: identity.uid, submittedAt: new Date() });
     await Promise.all([notifyAdminOfInquiry(ref, fields), notifyApplicantOfInquiry(ref, fields, identity.uid)]);
-    return json(201, { ok: true, applicationId: ref.id });
+    return json(201, { ok: true, applicationId: ref.id, ...(fields.openingDiscount ? { openingDiscount: fields.openingDiscount } : {}) });
   } catch (error) {
     if (!error.statusCode) console.error("submit-application error");
     return json(error.statusCode || 500, {

@@ -110,6 +110,18 @@ test("대관 문의가 저장되면 관리자 전원에게 문의 내용을 담�
   assert.ok(saved().adminNotifiedAt instanceof Date);
 });
 
+test("대관 메일에 오픈 기념 할인과 할인가를 적고, 행사가 끝나면 적지 않는다", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2027-01-10T03:00:00Z") });
+  await post(rental({ supportScope: "전시 프로그램: ON-STAGE" }));
+  assert.ok(sent[0].body.html.includes("초기 신청 20% 할인 · ON-STAGE 190만원 → 152만원"));
+  await post(rental({ supportScope: "전시 프로그램: FOR-CONTEXT", school: "한국대학교", degreeCourse: "박사 과정" }));
+  assert.ok(!sent[1].body.html.includes("오픈 기념 할인"));
+  assert.ok(sent[1].body.html.includes("한국대학교") && sent[1].body.html.includes("박사 과정"));
+  t.mock.timers.setTime(Date.parse("2027-05-02T03:00:00Z"));
+  await post(rental({ date: "2027-06-03" }));
+  assert.ok(!sent[2].body.html.includes("오픈 기념 할인"));
+});
+
 test("협업 제안도 같은 방식으로 알린다", async () => {
   assert.equal((await post(collaboration({ referenceUrl: "https://example.com/deck" }))).statusCode, 201);
 

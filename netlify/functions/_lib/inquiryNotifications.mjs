@@ -1,4 +1,5 @@
 import { enforceRateLimit } from "./rateLimit.mjs";
+import { eventSummary } from "../../../src/lib/rentalEvent.js";
 import { buildAuthHeaders, getBaseUrl } from "./salonShared.mjs";
 
 const SEND_TIMEOUT_MS = 5000;
@@ -23,6 +24,9 @@ const INQUIRIES = {
       ["예상 인원", "attendees"],
       ["예산 범위", "budget"],
       ["필요한 지원", "supportScope"],
+      ["학교", "school"],
+      ["학위 과정", "degreeCourse"],
+      ["오픈 기념 할인", (fields) => fields.openingDiscount ? eventSummary(fields.openingDiscount, fields.date) : ""],
       ["전시장 지킴이", "attendant"],
       ["공간 활용 계획", "plan"],
       ["반입 장비 / 설치 요청", "equipment"],
@@ -56,10 +60,11 @@ const singleLine = (value) => String(value ?? "").replace(/[\u0000-\u001f\u007f]
 
 const buildMail = ({ label, rows }, fields) => {
   const body = rows
-    .filter(([, key]) => fields[key])
+    .map(([title, key]) => [title, typeof key === "function" ? key(fields) : fields[key]])
+    .filter(([, value]) => value)
     .map(
-      ([title, key]) =>
-        `<p style="margin:0 0 16px"><strong>${title}</strong><br /><span style="white-space:pre-line">${escapeHtml(fields[key])}</span></p>`
+      ([title, value]) =>
+        `<p style="margin:0 0 16px"><strong>${title}</strong><br /><span style="white-space:pre-line">${escapeHtml(value)}</span></p>`
     )
     .join("");
 

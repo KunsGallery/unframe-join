@@ -41,6 +41,7 @@ import DetailItem from "../components/ui/DetailItem";
 import { PROGRAMS } from "../constants/programs";
 import { civilAdd, civilDaysBetween, formatMatchesDates, parseCivilDate, RENTAL_FORMATS, rentalDisplay, scheduleText } from "../lib/rentalDates";
 import { callSalonFunction } from "../lib/salonApi";
+import { eventSummary } from "../lib/rentalEvent";
 import RentalCalendarControls from "./admin/RentalCalendarControls";
 import { sendApplicationStatusEmail } from "../lib/uploads";
 import NotificationTestPanel from "./admin/NotificationTestPanel";
@@ -1864,6 +1865,8 @@ const handleAction = async (appDoc, date, status, reason = "") => {
                                     <DetailItem label="예상 인원" value={app.attendees || "미정"} />
                                     <DetailItem label="예산 범위" value={app.budget || "미정"} />
                                     <DetailItem label="필요한 지원 범위" value={app.supportScope || "공간 이용"} />
+                                    {app.school ? <DetailItem label="학교 / 학위 과정" value={[app.school, app.degreeCourse].filter(Boolean).join(" · ")} /> : null}
+                                    {app.openingDiscount ? <DetailItem label="오픈 기념 할인" value={eventSummary(app.openingDiscount, app.rentalStartDate || app.date)} /> : null}
                                     {app.attendant ? <DetailItem label="전시장 지킴이" value={app.attendant} /> : null}
                                   </div>
                                 ) : (
