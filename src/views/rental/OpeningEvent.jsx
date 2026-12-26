@@ -3,6 +3,7 @@ import { PROGRAMS } from "../../constants/programs";
 import { civilAdd } from "../../lib/rentalDates";
 import { discounted, eventMonths, eventOutcome, eventTier, fullPriceMonth, monthDay, priceText, RENTAL_EVENT } from "../../lib/rentalEvent";
 
+const SPECIAL = PROGRAMS.filter((program) => program.specialPrice);
 const EXAMPLE = PROGRAMS.find((program) => program.id === "un-frame");
 
 // The regular price first, then what it becomes. Read out as one sentence. Narrow columns leave the first unit out.
@@ -46,7 +47,7 @@ export default function OpeningEvent({ today }) {
       </ol>
       <div className="rt-event__foot">
         <p>
-          금액은 {EXAMPLE.name} 프로그램의 예입니다. 할인은 {monthDay(lastStart)}까지 시작하는 일정에 하나만 적용하고, 신청일은 한국 시간으로 셉니다. 공간만 이용하면 견적 금액에서 할인하며, 지킴이 같은 추가 선택은 할인에 들어가지 않습니다.
+          금액은 {EXAMPLE.name} 프로그램의 예입니다. 할인은 {monthDay(lastStart)}까지 시작하는 일정에 하나만 적용하고, 신청일은 한국 시간으로 셉니다. 공간만 이용하면 견적 금액에서 할인하며, {SPECIAL.map(({ name: program, specialPrice }) => `${specialPrice}인 ${program}`).join(", ")}와 지킴이 같은 추가 선택은 할인에 들어가지 않습니다.
         </p>
         <a className="rt-btn" href="#availability">비어 있는 날짜 보기</a>
       </div>
@@ -64,8 +65,22 @@ export function SelectionDiscount({ record, start, format }) {
     <div className="rental-month__discount">
       <p><b>{record.name} {record.percent}% 할인</b>을 받는 날짜입니다.{format === "week" ? "" : " 견적 금액에서 할인해 안내드립니다."}</p>
       {format === "week" ? (
-        <ul>{PROGRAMS.map(({ id, name, price }) => <li key={id}><span>{name}</span> <PricePair price={price} percent={record.percent} /></li>)}</ul>
+        <ul>{PROGRAMS.map(({ id, name, price, specialPrice }) => (
+          <li key={id}><span>{name}{specialPrice ? <small>{specialPrice}</small> : null}</span> {specialPrice ? <b>{priceText(price)}</b> : <PricePair price={price} percent={record.percent} />}</li>
+        ))}</ul>
       ) : null}
+    </div>
+  );
+}
+
+// A special-price program in the inquiry form: who it is for, and where everyone else should go.
+export function SpecialProgramNotice({ program, today, onSwitch }) {
+  const instead = PROGRAMS.find(({ id }) => id === program.insteadId);
+  return (
+    <div role="status" className="rounded-lg border border-[#004AAD]/25 bg-[#EEF4FF] p-4 text-sm leading-6 text-zinc-800 sm:col-span-2">
+      <p><b>{program.name} {priceText(program.price)}</b>, {program.specialPrice}</p>
+      <p>{program.eligibility}{eventTier(today) ? ` 이미 특별가라서 ${RENTAL_EVENT.name} 할인은 적용되지 않습니다.` : ""}</p>
+      <p>학위청구전이 아니라면 <button type="button" onClick={() => onSwitch(instead)} className="font-bold text-[#004AAD] underline underline-offset-4">{instead.name} 프로그램으로 바꾸기</button></p>
     </div>
   );
 }

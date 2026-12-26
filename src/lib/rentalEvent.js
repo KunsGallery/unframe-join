@@ -36,9 +36,9 @@ export const tierTerms = (tier, event = RENTAL_EVENT) =>
 
 // Kept on the inquiry with its own window, so it can still be read after the event has ended or changed.
 // The day of the inquiry is fixed here; the start date is read each time, because it can still move.
-// offer is what has a listed price; without one the discount comes off the quote.
-export const eventRecord = ({ appliedOn, offer = null }, event = RENTAL_EVENT) => {
-  const tier = eventTier(appliedOn, event);
+// offer is what has a listed price; without one the discount comes off the quote. excluded: never discounted.
+export const eventRecord = ({ appliedOn, offer = null, excluded = false }, event = RENTAL_EVENT) => {
+  const tier = excluded ? null : eventTier(appliedOn, event);
   if (!tier) return null;
   return {
     eventId: event.id, name: event.name, tierId: tier.id, label: tier.label, percent: tier.percent,
@@ -69,6 +69,6 @@ export const eventFaq = (today, event = RENTAL_EVENT) => {
   const rates = event.tiers.map((tier, index) => `${index ? "그 뒤에" : `${monthDay(tier.applyBy)}까지`} 신청하면 ${tier.percent}%`).join(", ");
   return [{
     question: `${event.name} 할인은 어떻게 받나요?`,
-    answer: `따로 신청하지 않아도 문의서에 자동으로 적용됩니다. ${eventMonths(event)}에 시작하는 일정이 대상이고, ${rates}입니다. 두 할인은 겹치지 않고 큰 쪽 하나만 적용합니다. 날짜가 미정이면 문의를 보낸 날의 할인율을 남겨 두었다가 시작일이 ${monthDay(event.lastStart)} 안으로 정해지면 적용합니다. ${fullPriceMonth(event)} 이후로 시작일을 옮기면 정가입니다. 지킴이 같은 추가 선택은 할인에 들어가지 않습니다.`,
+    answer: `따로 신청하지 않아도 문의서에 자동으로 적용됩니다. ${eventMonths(event)}에 시작하는 일정이 대상이고, ${rates}입니다. 두 할인은 겹치지 않고 큰 쪽 하나만 적용합니다. 날짜가 미정이면 문의를 보낸 날의 할인율을 남겨 두었다가 시작일이 ${monthDay(event.lastStart)} 안으로 정해지면 적용합니다. ${fullPriceMonth(event)} 이후로 시작일을 옮기면 정가입니다. 이미 특별가인 FOR-CONTEXT와 지킴이 같은 추가 선택은 할인에 들어가지 않습니다.`,
   }];
 };

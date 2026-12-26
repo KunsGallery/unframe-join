@@ -325,6 +325,22 @@ test("대관: 오픈 기념 할인은 서버 시각과 시작일로 정하고, �
   assert.equal(await send({ date: "2027-06-03" }), undefined);
 });
 
+test("대관: FOR-CONTEXT는 할인 없이 학교와 학위 과정을 받고, 다른 프로그램에는 남기지 않는다", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2027-01-10T03:00:00Z") });
+  const thesis = { supportScope: "전시 프로그램: FOR-CONTEXT", date: "2027-03-04", school: "한국대학교 대학원", degreeCourse: "석사 과정" };
+  assert.equal((await post(submit, rentalBody({ ...thesis, school: "" }))).statusCode, 400);
+  assert.equal((await post(submit, rentalBody({ ...thesis, degreeCourse: "일반" }))).statusCode, 400);
+  const result = await post(submit, rentalBody(thesis));
+  assert.equal(result.statusCode, 201);
+  assert.equal(JSON.parse(result.body).openingDiscount, undefined);
+  assert.equal("openingDiscount" in onlyApplication(), false);
+  assert.deepEqual([onlyApplication().school, onlyApplication().degreeCourse], ["한국대학교 대학원", "석사 과정"]);
+  store[APPLICATIONS] = {};
+  await post(submit, rentalBody({ ...thesis, supportScope: "전시 프로그램: ON-STAGE" }));
+  assert.equal("school" in onlyApplication(), false);
+  assert.equal(onlyApplication().openingDiscount.listPrice, 190);
+});
+
 test("대관·협업: 이메일을 비우면 로그인 이메일을 쓴다", async () => {
   await post(submit, rentalBody({ email: "" }));
   assert.equal(onlyApplication().applicantEmail, "owner@gmail.com");

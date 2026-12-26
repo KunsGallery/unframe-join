@@ -48,6 +48,7 @@
 .rental-month__discount { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rt-line); }
 .rental-month__discount b { color: #fff; font-weight: 500; }
 .rental-month__discount ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 4px 24px; margin-top: 8px; color: var(--rt-soft); font-size: 14px; }
+.rental-month__discount small { margin-left: 8px; color: var(--rt-muted); font-size: 12px; }
 .rental-month__discount li { display: flex; justify-content: space-between; gap: 12px; }
 .rental-month__selection .rt-btn:disabled { border-color: #333; background: #222; color: var(--rt-muted); }
 .rental-month__error { color: var(--rt-soft); }

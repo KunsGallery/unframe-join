@@ -8,7 +8,7 @@ import {
   getOpenCallDisplayStatus,
   normalizeOpenCallFormSettings,
 } from "../../src/constants/openCall.js";
-import { listedOffer } from "../../src/constants/programs.js";
+import { DEGREE_COURSES, discountTarget, programFromScope } from "../../src/constants/programs.js";
 import { RENTAL_PRIVACY_VERSION } from "../../src/constants/rentalPrivacy.js";
 import { isPrivateRef, keyFromPrivateRef, parseStoredKey } from "../../src/constants/storedFiles.js";
 import { adminDb, verifyUserRequest } from "./_lib/firebaseAdmin.mjs";
@@ -184,7 +184,11 @@ const buildRental = (body, identity) => {
   if (structured && !validateFormatRequest(mode, date, endDate)) throw fail(400, "대관 기간을 달력에서 다시 선택해 주세요.");
   const supportScope = text(body.supportScope, SHORT, "필요한 지원 범위") || "공간 이용";
   // Worked out from this server's clock; whatever discount the browser showed or sent is ignored.
-  const openingDiscount = eventRecord({ appliedOn: seoulToday(), offer: listedOffer({ durationMode: mode, supportScope }) });
+  const openingDiscount = eventRecord({ appliedOn: seoulToday(), ...discountTarget({ durationMode: mode, supportScope }) });
+  const thesis = programFromScope(supportScope)?.specialPrice ? {
+    school: required(text(body.school, SHORT, "학교"), "학교"),
+    degreeCourse: required(DEGREE_COURSES.find((course) => course === body.degreeCourse), "학위 과정"),
+  } : {};
   return {
     trackType: "rental",
     inquiryType: "space-rental",
@@ -203,6 +207,7 @@ const buildRental = (body, identity) => {
     attendees: text(body.attendees, 100, "예상 인원"),
     budget: text(body.budget, SHORT, "예산 범위"),
     supportScope,
+    ...thesis,
     ...(openingDiscount ? { openingDiscount } : {}),
     attendant: body.attendant === true ? "추가 희망" : "",
     plan: required(text(body.plan, LONG, "공간 활용 계획"), "공간 활용 계획"),

@@ -163,8 +163,13 @@ export default function RentalInfoPage({ onBack, onContinue }) {
                 <h3>{program.name}</h3>
                 <p className="rt-program__subtitle">{program.subtitle}</p>
                 <p className="rt-program__description">{program.description}</p>
-                <ul>{program.details.map((detail) => <li key={detail}>{detail}</li>)}</ul>
-                {tier ? (
+                <ul>{[...program.details, program.eligibility].filter(Boolean).map((detail) => <li key={detail}>{detail}</li>)}</ul>
+                {program.specialPrice ? (
+                  <div className="rt-program__offer">
+                    <p className="rt-program__price"><b>{program.price}만원</b></p>
+                    <p>{program.specialPrice}{tier ? ", 할인 제외" : ""}</p>
+                  </div>
+                ) : tier ? (
                   <div className="rt-program__offer">
                     <p className="rt-program__price"><PricePair price={program.price} percent={tier.percent} short /></p>
                     <p>{tierTerms(tier)}</p>

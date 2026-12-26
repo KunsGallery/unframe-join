@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { callSalonFunction } from "../../lib/salonApi";
 import { isStructuredRental, parseCivilDate, RENTAL_FORMATS, rentalDisplay, SCHEDULE_NOTES, scheduleText, seoulToday } from "../../lib/rentalDates";
-import { listedOffer } from "../../constants/programs";
+import { discountTarget, programFromScope } from "../../constants/programs";
 import { eventRecord, eventSummary } from "../../lib/rentalEvent";
 
 const fieldClass = "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm";
@@ -10,7 +10,7 @@ const actionClass = "rounded-lg bg-[#004aad] px-3 py-2 text-sm font-bold text-wh
 const discountOf = (app) => {
   if (app.openingDiscount || app.inquiryType !== "space-rental") return app.openingDiscount ?? null;
   const sentAt = app.submittedAt?.toDate?.();
-  return sentAt ? eventRecord({ appliedOn: seoulToday(sentAt), offer: listedOffer(app) }) : null;
+  return sentAt ? eventRecord({ appliedOn: seoulToday(sentAt), ...discountTarget(app) }) : null;
 };
 export default function RentalCalendarControls({ app }) {
   const [error, setError] = useState("");
@@ -24,6 +24,7 @@ export default function RentalCalendarControls({ app }) {
   const hasBlock = Boolean(app.rentalStartDate && app.rentalEndDate);
   const schedule = scheduleText(app.rentalFormat, app.rentalStartDate, app.rentalEndDate);
   const discount = discountOf(app);
+  const program = programFromScope(app.supportScope);
   const pending = app.status === "payment_pending";
   const confirmed = app.status === "confirmed";
   const apply = async (action, fields) => {
@@ -49,6 +50,7 @@ export default function RentalCalendarControls({ app }) {
         <p className="font-semibold">{rentalDisplay(app.rentalStartDate, app.rentalEndDate)} · {confirmed ? "예약 확정" : "결제 대기"}</p>
         {schedule ? <p>{schedule}</p> : null}
       </div> : null}
+      {program?.specialPrice ? <p className="rounded-lg bg-[#004aad]/10 px-3 py-2 text-[#004aad]"><b>{program.name} {program.price}만원</b> {program.specialPrice}, 할인 없음 · {[app.school, app.degreeCourse].filter(Boolean).join(" · ") || "학교와 학위 과정 확인 필요"}</p> : null}
       {discount ? <p className="rounded-lg bg-[#004aad]/10 px-3 py-2 text-[#004aad]"><b>오픈 기념</b> {eventSummary(discount, app.rentalStartDate || startDate || app.date)}</p> : null}
       {!pending && !confirmed ? (
         <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void apply("hold", { startDate, endDate, format }); }}>

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { listedOffer, PROGRAMS, programFromScope, programScope } from "../src/constants/programs.js";
+import { discountTarget, PROGRAMS, programFromScope, programScope } from "../src/constants/programs.js";
 import { discounted, eventFaq, eventOutcome, eventRecord, eventSummary, eventTier, priceText, RENTAL_EVENT, tierTerms } from "../src/lib/rentalEvent.js";
 import { seoulToday } from "../src/lib/rentalDates.js";
 
-const week = (appliedOn, supportScope = "전시 프로그램: UN-FRAME") => eventRecord({ appliedOn, offer: listedOffer({ durationMode: "week", supportScope }) });
+const week = (appliedOn, supportScope = "전시 프로그램: UN-FRAME") => eventRecord({ appliedOn, ...discountTarget({ durationMode: "week", supportScope }) });
 
 test("신청한 날에 맞는 할인 하나만 고르고, 행사가 끝나면 없다", () => {
   assert.deepEqual([eventTier("2026-12-26"), eventTier("2027-01-31"), eventTier("2027-02-01"), eventTier("2027-04-30")].map((t) => t.percent), [20, 20, 10, 10]);
@@ -34,8 +34,9 @@ test("4월 30일까지 시작하면 할인, 5월부터는 1월에 신청해도 �
   assert.equal(eventOutcome(record, "봄쯤"), "pending");
 });
 
-test("네 프로그램의 할인가", () => {
-  assert.deepEqual(PROGRAMS.map(({ price }) => [discounted(price, 20), discounted(price, 10)]), [[104, 117], [152, 171], [200, 225], [248, 279]]);
+test("할인하는 세 프로그램의 할인가", () => {
+  const open = PROGRAMS.filter((program) => !program.specialPrice);
+  assert.deepEqual(open.map(({ price }) => [discounted(price, 20), discounted(price, 10)]), [[152, 171], [200, 225], [248, 279]]);
   assert.equal(priceText(discounted(130, 15)), "110.5만원");
   assert.ok(PROGRAMS.every((program) => programFromScope(programScope(program)) === program));
   assert.equal(programFromScope("공간 이용"), null);
@@ -52,10 +53,25 @@ test("한 줄 요약은 정한 날짜를 따르고, 신청한 날의 비율은 �
 
 test("견적으로 정하는 대관에는 프로그램 금액을 붙이지 않는다", () => {
   const scope = "전시 프로그램: UN-FRAME";
-  assert.equal(listedOffer({ durationMode: "four_day", supportScope: scope }), null);
-  assert.equal(listedOffer({ durationMode: "day", supportScope: scope }), null);
-  assert.equal(listedOffer({ durationMode: "flexible", supportScope: scope }).price, 250);
+  assert.equal(discountTarget({ durationMode: "four_day", supportScope: scope }).offer, null);
+  assert.equal(discountTarget({ durationMode: "day", supportScope: scope }).offer, null);
+  assert.equal(discountTarget({ durationMode: "flexible", supportScope: scope }).offer.price, 250);
   assert.equal(eventSummary(week("2027-01-10", "공간 이용"), "2027-03-04"), "초기 신청 20% 할인 · 견적 금액에서 할인");
+});
+
+test("학위청구전 특별가인 FOR-CONTEXT는 언제, 어떤 기간으로 신청해도 할인하지 않는다", () => {
+  assert.deepEqual(PROGRAMS.filter((program) => program.specialPrice).map(({ name, price, insteadId }) => [name, price, insteadId]), [["FOR-CONTEXT", 130, "on-stage"]]);
+  for (const durationMode of ["week", "four_day", "day", "flexible", undefined]) {
+    for (const appliedOn of ["2027-01-10", "2027-03-10"]) {
+      assert.equal(eventRecord({ appliedOn, ...discountTarget({ durationMode, supportScope: "전시 프로그램: FOR-CONTEXT" }) }), null);
+    }
+  }
+  assert.match(eventFaq("2027-01-10")[0].answer, /FOR-CONTEXT/);
+});
+
+test("프로그램 카드에서 온 문의와 달력에서 온 문의가 같은 할인을 받는다", () => {
+  const of = (durationMode) => eventRecord({ appliedOn: "2027-01-10", ...discountTarget({ durationMode, supportScope: "전시 프로그램: ON-STAGE" }) });
+  assert.deepEqual(of("flexible"), of("week"));
 });
 
 test("다른 공간의 가격과 행사 설정으로도 쓸 수 있고, 저장한 기록은 설정이 바뀌어도 그대로 읽힌다", () => {
