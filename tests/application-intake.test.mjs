@@ -50,6 +50,7 @@ mock.module("firebase-admin/auth", {
 });
 
 const { handler: submit } = await import("../netlify/functions/submit-application.mjs");
+const { senderAddress } = await import("../netlify/functions/_lib/guestInquiry.mjs");
 const { handler: sign } = await import("../netlify/functions/r2-sign-upload.mjs");
 const { handler: searchMusic } = await import("../netlify/functions/search-youtube-music.mjs");
 const { handler: viewFiles } = await import("../netlify/functions/view-files.mjs");
@@ -58,6 +59,11 @@ const { sendSalonAlimtalk } = await import("../netlify/functions/_lib/salonShare
 const post = (handler, body, token = "owner") => handler({
   httpMethod: "POST",
   headers: { authorization: `Bearer ${token}` },
+  body: JSON.stringify(body),
+});
+const guest = (body, address = "203.0.113.7") => submit({
+  httpMethod: "POST",
+  headers: address ? { "x-nf-client-connection-ip": address } : {},
   body: JSON.stringify(body),
 });
 const onlyApplication = () => Object.values(store[APPLICATIONS] || {})[0];
@@ -358,8 +364,12 @@ test("협업: 필수 항목과 참고 링크 형식을 검증한다", async () =
 test("접수: 알 수 없는 유형·SALON·익명·비로그인을 거부한다", async () => {
   assert.equal((await post(submit, { trackType: "salon" })).statusCode, 400);
   assert.equal((await post(submit, { trackType: "other" })).statusCode, 400);
-  assert.equal((await post(submit, rentalBody(), "anonymous")).statusCode, 403);
-  assert.equal((await post(submit, rentalBody(), "bad")).statusCode, 401);
+  for (const body of [collaborationBody(), withQ1()]) {
+    assert.equal((await post(submit, body, "anonymous")).statusCode, 403, body.trackType);
+    assert.equal((await guest(body)).statusCode, 401, body.trackType);
+  }
+  assert.equal((await post(submit, rentalBody(), "bad")).statusCode, 401, "풀린 로그인은 비회원으로 바꾸지 않는다");
+  assert.equal(store[APPLICATIONS], undefined);
 });
 
 test("접수: 사용자당 시간당 5건을 넘으면 429", async () => {
@@ -492,4 +502,101 @@ test("SALON 알림: 오픈채팅 코드는 비공개 문서에서 읽는다", as
   store[SALON_PRIVATE] = { s1: { groupChatUrl: "https://open.kakao.com/o/private" } };
   await send();
   assert.equal(variables["#{openChatCode}"], "private");
+});
+
+const RATE_LIMITS = `${ROOT}/admin/data/rateLimits`;
+const person = (index) => ({ phone: `0101234${String(index).padStart(4, "0")}`, email: `artist${index}@example.com` });
+
+test("비회원 대관: 로그인 없이 접수되고 주인 없는 문의로 남는다", async () => {
+  const result = await guest(rentalBody({ userId: "victim", guest: false, status: "approved" }));
+  assert.equal(result.statusCode, 201);
+  assert.deepEqual(Object.keys(JSON.parse(result.body)).filter((key) => key !== "openingDiscount").sort(), ["guest", "ok", "receiptSent"]);
+  const saved = onlyApplication();
+  assert.equal(saved.guest, true);
+  assert.equal(saved.userId, null);
+  assert.equal(saved.status, "review");
+  assert.equal(saved.inquiryType, "space-rental");
+  assert.ok(saved.submittedAt instanceof Date);
+  assert.ok(saved.agreedAt instanceof Date);
+  assert.equal("leaveBlank" in saved, false);
+});
+
+test("비회원 대관: 사이트의 익명 세션도 비회원으로 보고, 로그인한 문의는 전과 같다", async () => {
+  assert.equal((await post(submit, rentalBody(), "anonymous")).statusCode, 201);
+  assert.deepEqual([onlyApplication().guest, onlyApplication().userId], [true, null]);
+  store[APPLICATIONS] = {};
+  const member = await post(submit, rentalBody({ guest: true }));
+  assert.ok(JSON.parse(member.body).applicationId);
+  assert.equal(onlyApplication().userId, "owner");
+  assert.equal("guest" in onlyApplication(), false);
+});
+
+test("비회원 대관: 이메일, 동의, 날짜, FOR-CONTEXT 조건을 똑같이 확인한다", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2027-01-10T03:00:00Z") });
+  const thesis = { supportScope: "전시 프로그램: FOR-CONTEXT" };
+  for (const overrides of [{ email: "" }, { email: "x" }, { phone: "1" }, { privacyAgreed: false }, { date: "2027-01-20" }, { durationMode: "day", date: "2027-02-03", endDate: "2027-02-03" }, thesis]) {
+    assert.equal((await guest(rentalBody(overrides))).statusCode, 400, JSON.stringify(overrides));
+  }
+  assert.equal(store[APPLICATIONS], undefined);
+  assert.equal(store[RATE_LIMITS], undefined, "잘못 적은 것은 횟수로 세지 않는다");
+  assert.equal((await guest(rentalBody({ ...thesis, school: "한국대학교", degreeCourse: "석사 과정" }))).statusCode, 201);
+  assert.equal("openingDiscount" in onlyApplication(), false);
+  store[APPLICATIONS] = {};
+  const discounted = await guest(rentalBody({ supportScope: "전시 프로그램: ON-STAGE" }));
+  assert.equal(JSON.parse(discounted.body).openingDiscount.percent, 20);
+});
+
+test("비회원 대관: 숨은 칸을 채우면 저장하지 않고 이유를 알린다", async () => {
+  const result = await guest(rentalBody({ leaveBlank: "https://spam.example" }));
+  assert.equal(result.statusCode, 400);
+  assert.match(result.body, /support@unframe\.kr/);
+  assert.equal(store[APPLICATIONS], undefined);
+});
+
+test("비회원 대관: 같은 곳에서는 한 시간에 5건, 같은 연락처나 이메일로는 하루 3건", async () => {
+  for (let i = 0; i < 5; i += 1) assert.equal((await guest(rentalBody(person(i)))).statusCode, 201);
+  const blocked = await guest(rentalBody(person(5)));
+  assert.equal(blocked.statusCode, 429);
+  assert.match(blocked.body, /로그인해서 보내시거나 support@unframe\.kr/);
+  assert.equal((await guest(rentalBody(person(5)), "198.51.100.2")).statusCode, 201, "다른 곳은 막지 않는다");
+  assert.equal((await post(submit, rentalBody(person(5)))).statusCode, 201, "로그인하면 보낼 수 있다");
+
+  for (const same of [{ phone: "01099998888" }, { email: "Same@Example.com" }]) {
+    for (let i = 0; i < 3; i += 1) assert.equal((await guest(rentalBody({ ...person(50 + i), ...same }), "")).statusCode, 201);
+    assert.equal((await guest(rentalBody({ ...person(60), ...same, ...(same.email ? { email: "same@example.com" } : {}) }), "")).statusCode, 429, JSON.stringify(same));
+    delete store[RATE_LIMITS];
+  }
+});
+
+test("비회원 대관: 모두 합쳐 하루 50건에서 멈춘다", async () => {
+  for (let i = 0; i < 50; i += 1) assert.equal((await guest(rentalBody(person(i)), `198.51.100.${i}`)).statusCode, 201);
+  const closed = await guest(rentalBody(person(99)), "198.51.100.99");
+  assert.equal(closed.statusCode, 429);
+  assert.match(closed.body, /오늘은/);
+  assert.equal(Object.keys(store[APPLICATIONS]).length, 50);
+  assert.equal((await post(submit, rentalBody())).statusCode, 201);
+});
+
+test("비회원 대관: 횟수 기록에는 주소, 연락처, 이메일이 남지 않는다", async () => {
+  process.env.SALON_QR_TOKEN_SECRET = "one";
+  await guest(rentalBody());
+  const first = Object.keys(store[RATE_LIMITS]);
+  assert.doesNotMatch(JSON.stringify(store[RATE_LIMITS]), /203\.0\.113|01011112222|a@example/);
+  delete store[RATE_LIMITS];
+  process.env.SALON_QR_TOKEN_SECRET = "two";
+  await guest(rentalBody());
+  delete process.env.SALON_QR_TOKEN_SECRET;
+  assert.equal(Object.keys(store[RATE_LIMITS]).filter((id) => first.includes(id)).length, 1, "모두 합친 횟수만 비밀값과 상관없다");
+});
+
+test("비회원 대관: 보낸 곳은 Netlify가 적은 주소만 믿고, IPv6는 한 집을 하나로 센다", () => {
+  const at = (headers) => senderAddress({ headers });
+  assert.equal(at({ "x-forwarded-for": "1.2.3.4" }), "");
+  assert.equal(at({ "x-nf-client-connection-ip": "203.0.113.7" }), "203.0.113.7");
+  assert.equal(at({ "x-nf-client-connection-ip": "::ffff:203.0.113.7" }), "203.0.113.7");
+  const home = at({ "x-nf-client-connection-ip": "2001:db8:0:12::1" });
+  assert.equal(home, "2001:db8:0:12");
+  assert.equal(at({ "x-nf-client-connection-ip": "2001:0db8:0000:0012:aaaa:bbbb:cccc:dddd" }), home);
+  assert.notEqual(at({ "x-nf-client-connection-ip": "2001:db8:0:13::1" }), home);
+  assert.equal(at({ "x-nf-client-connection-ip": "2001:db8::1" }), "2001:db8:0:0");
 });

@@ -297,3 +297,49 @@ test("오픈콜은 기존 접수 알림 흐름을 쓰므로 이 알림톡을 보
   assert.equal(result.statusCode, 201);
   assert.equal(kakaos().length, 0);
 });
+
+const postGuest = (body) => submit({ httpMethod: "POST", headers: { "x-nf-client-connection-ip": "203.0.113.7" }, body: JSON.stringify(body) });
+const mails = () => sent.filter((request) => request.url.includes("resend")).map((request) => request.body);
+
+test("비회원 문의도 갤러리에 메일이 가고, 로그인 없이 보냈다고 적는다", async () => {
+  assert.equal((await postGuest(rental())).statusCode, 201);
+  const mail = mails().find((item) => item.to.includes("first@unframe.kr"));
+  assert.ok(mail.html.includes("로그인 없이 보냄") && mail.html.includes("공간 활용 계획입니다"));
+  assert.equal(mail.reply_to, "contact@example.com");
+  assert.ok(saved().adminNotifiedAt instanceof Date);
+  sent = [];
+  await post(rental());
+  assert.equal(mails().length, 1);
+  assert.ok(!mails()[0].html.includes("로그인 없이 보냄"));
+});
+
+test("비회원에게 접수 확인 메일이 가고, 보낸 사람이 쓴 글은 싣지 않는다", async () => {
+  const words = { title: "나쁜 광고 evil.example", name: "광고 이름", organization: "광고 팀", plan: "광고 계획" };
+  const result = await postGuest(rental(words));
+  assert.equal(JSON.parse(result.body).receiptSent, true);
+  const receipt = mails().find((item) => item.to.includes("contact@example.com"));
+  assert.deepEqual(receipt.to, ["contact@example.com"]);
+  assert.equal(receipt.reply_to, "support@unframe.kr");
+  assert.doesNotMatch(JSON.stringify(receipt), /광고|evil/);
+  assert.ok(saved().guestReceiptSentAt instanceof Date);
+});
+
+test("접수 확인 메일이 실패해도 비회원 문의는 접수되고, 화면이 알 수 있게 돌려준다", async () => {
+  resendResponse = () => new Response("{}", { status: 500 });
+  const result = await postGuest(rental());
+  assert.equal(result.statusCode, 201);
+  assert.equal(JSON.parse(result.body).receiptSent, false);
+  assert.ok(saved().guestReceiptError && saved().adminNotifyError);
+});
+
+test("비회원 알림톡에는 평범한 이름 말고는 보낸 사람이 쓴 글이 없다", async () => {
+  withSolapi();
+  await postGuest(rental({ title: "광고 evil.example", purpose: "광고", date: "광고" }));
+  await postGuest(rental({ name: "evil.example 클릭" }));
+  clearSolapi();
+  assert.deepEqual(kakaos()[0].kakaoOptions.variables, {
+    "#{name}": "김담당", "#{project_name}": "UNFRAME 대관 문의", "#{selected_date}": "협의 후 결정", "#{program_name}": "공간 대관",
+  });
+  assert.equal(kakaos()[1].kakaoOptions.variables["#{name}"], "신청자");
+  assert.equal(kakaos()[1].kakaoOptions.variables["#{selected_date}"], "2027-03-02");
+});
