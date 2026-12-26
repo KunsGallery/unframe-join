@@ -2,12 +2,14 @@ import { civilAdd, parseCivilDate, RENTAL_OPENS_ON } from "./rentalDates.js";
 
 // 대관 오픈 기념 할인. 비율과 날짜는 이 한 곳에서만 바꾼다. 화면 문구, 문의 접수, 알림 메일이 모두 이것을 읽는다.
 // 다른 공간의 행사는 같은 모양의 설정을 만들어 아래 함수에 넘기면 된다. 가격은 부르는 쪽이 offer({ name, price })로 준다.
+// without: 할인받은 전시에서 빠지는 것. 행사 안내, 자주 묻는 질문, 문의서에 같은 문장으로 보인다.
 // firstStart~lastStart: 할인받는 일정의 시작일. applyBy: 그 비율로 신청할 수 있는 마지막 날(한국 시간).
 export const RENTAL_EVENT = Object.freeze({
   id: "opening-2027",
   name: "대관 오픈 기념",
   firstStart: RENTAL_OPENS_ON,
   lastStart: "2027-04-30",
+  without: "할인받은 전시에는 오프닝 과자와 음료가 포함되지 않습니다.",
   tiers: Object.freeze([
     Object.freeze({ id: "early", label: "초기 신청", percent: 20, applyBy: "2027-01-31" }),
     Object.freeze({ id: "season", label: "첫 시즌", percent: 10, applyBy: "2027-04-30" }),
@@ -69,6 +71,6 @@ export const eventFaq = (today, event = RENTAL_EVENT) => {
   const rates = event.tiers.map((tier, index) => `${index ? "그 뒤에" : `${monthDay(tier.applyBy)}까지`} 신청하면 ${tier.percent}%`).join(", ");
   return [{
     question: `${event.name} 할인은 어떻게 받나요?`,
-    answer: `따로 신청하지 않아도 문의서에 자동으로 적용됩니다. ${eventMonths(event)}에 시작하는 일정이 대상이고, ${rates}입니다. 두 할인은 겹치지 않고 큰 쪽 하나만 적용합니다. 날짜가 미정이면 문의를 보낸 날의 할인율을 남겨 두었다가 시작일이 ${monthDay(event.lastStart)} 안으로 정해지면 적용합니다. ${fullPriceMonth(event)} 이후로 시작일을 옮기면 정가입니다. 이미 특별가인 FOR-CONTEXT와 지킴이 같은 추가 선택은 할인에 들어가지 않습니다.`,
+    answer: `따로 신청하지 않아도 문의서에 자동으로 적용됩니다. ${eventMonths(event)}에 시작하는 일정이 대상이고, ${rates}입니다. 두 할인은 겹치지 않고 큰 쪽 하나만 적용합니다. 날짜가 미정이면 문의를 보낸 날의 할인율을 남겨 두었다가 시작일이 ${monthDay(event.lastStart)} 안으로 정해지면 적용합니다. ${fullPriceMonth(event)} 이후로 시작일을 옮기면 정가입니다. 이미 특별가인 FOR-CONTEXT와 지킴이 같은 추가 선택은 할인에 들어가지 않습니다.${event.without ? ` ${event.without}` : ""}`,
   }];
 };
